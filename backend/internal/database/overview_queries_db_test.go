@@ -1,0 +1,91 @@
+package database
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"testing"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+// DB-backed: the Overview's queries on a small fixture.
+func TestOverviewQueriesDB(t *testing.T) {
+	dsn := os.Getenv("LEADECHO_TEST_DATABASE_URL")
+	if dsn == "" {
+		t.Skip("LEADECHO_TEST_DATABASE_URL not set")
+	}
+	ctx := context.Background()
+	pool, err := pgxpool.New(ctx, dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	q := New(pool)
+	slug := fmt.Sprintf("ov-%d", time.Now().UnixNano())
+	ws, err := q.CreateWorkspace(ctx, CreateWorkspaceParams{ClerkOrgID: slug, Name: "Overview test", Slug: slug})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Exec(ctx, "DELETE FROM workspaces WHERE id = $1", ws.ID) //nolint:errcheck
+	exec := func(sql string, args ...any) {
+		t.Helper()
+		if _, err := pool.Exec(ctx, sql, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var prof string
+	if err := pool.QueryRow(ctx, `INSERT INTO monitoring_profiles (workspace_id, name, goal) VALUES ($1, 'p', 'find_buyers') RETURNING id`, ws.ID).Scan(&prof); err != nil {
+		t.Fatal(err)
+	}
+	old := time.Now().Add(-30 * 24 * time.Hour)
+	var good, noisy, quiet string
+	for term, dst := range map[string]*string{"good kw": &good, "noisy kw": &noisy, "quiet kw": &quiet} {
+		if err := pool.QueryRow(ctx, `INSERT INTO keywords (workspace_id, profile_id, term, platforms, created_at) VALUES ($1, $2, $3, '{reddit}', $4) RETURNING id`, ws.ID, prof, term, old).Scan(dst); err != nil {
+			t.Fatal(err)
+		}
+	}
+	post := func(pid, kw, platform, status string, score any) string {
+		var id string
+		if err := pool.QueryRow(ctx, `INSERT INTO mentions (workspace_id, keyword_id, platform, platform_id, url, title, content, status, relevance_score)
+VALUES ($1, $2, $3::platform_type, $4, 'https://x/'||$4, 'title '||$4, 'body', $5::mention_status, $6) RETURNING id`, ws.ID, kw, platform, pid, status, score).Scan(&id); err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	best := post("p1", good, "reddit", "new", 9.0)
+	post("p2", good, "reddit", "new", 6.5)
+	post("p3", good, "reddit", "replied", 8.0) // acted on: not in reply-now
+	post("p4", noisy, "devto", "new", 2.0)
+	post("p5", noisy, "devto", "new", nil)
+	exec(`INSERT INTO replies (mention_id, workspace_id, content, status) VALUES ($1, $2, 'hi', 'draft')`, best, ws.ID)
+	post("p6", noisy, "reddit", "archived", 9.5) // voted "not a lead": not counted, keeps noisy idle
+	// Found by "good kw" but also matching "quiet kw": quiet is not idle.
+	matched := post("p7", good, "reddit", "replied", 7.0)
+	exec(`UPDATE mentions SET keyword_matches = ARRAY['good kw', 'quiet kw'] WHERE id = $1`, matched)
+	// Stored today, written three weeks ago: not a fresh thread to reply to.
+	stale := post("p8", good, "reddit", "new", 9.9)
+	exec(`UPDATE mentions SET platform_created_at = now() - interval '21 days' WHERE id = $1`, stale)
+
+	since := time.Now().Add(-7 * 24 * time.Hour)
+	leads, err := q.ListOverviewLeads(ctx, ws.ID, since, LeadMinScore, 5)
+	if err != nil || len(leads) != 2 || leads[0].MentionID != best || !leads[0].HasDraft || leads[1].HasDraft {
+		t.Fatalf("reply-now = %+v, %v; want p1 (draft) then p2", leads, err)
+	}
+	yield, err := q.ListSourceYield(ctx, ws.ID, since, LeadMinScore)
+	if err != nil || len(yield) != 2 {
+		t.Fatalf("yield = %+v, %v", yield, err)
+	}
+	for _, y := range yield {
+		if (y.Platform == "reddit" && (y.Posts != 6 || y.Leads != 5)) || (y.Platform == "devto" && (y.Posts != 2 || y.Leads != 0)) {
+			t.Errorf("yield %+v", y)
+		}
+	}
+	// A keyword added yesterday is still getting its first results.
+	exec(`INSERT INTO keywords (workspace_id, profile_id, term, platforms, created_at) VALUES ($1, $2, 'new kw', '{reddit}', now() - interval '1 day')`, ws.ID, prof)
+	idle, err := q.ListIdleKeywords(ctx, ws.ID, since, since, LeadMinScore)
+	if err != nil || len(idle) != 1 || idle[0].ID != noisy || idle[0].Posts != 3 {
+		t.Fatalf("idle = %+v, %v; want only noisy (3 posts, the archived 9.5 not a lead)", idle, err)
+	}
+}

@@ -1,6 +1,6 @@
 // demand: what people in the customer's market are asking for, grouped into
 // themes, with who asked and a follow-up once a theme ships.
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useRouterState } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, ChevronDown, ChevronRight, ExternalLink, Loader2, RefreshCw, Rocket } from "lucide-react";
@@ -10,6 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { INBOX_QUEUES } from "@/lib/constants";
 import { DEMAND_KEY, getDemand, refreshDemand, shipTheme } from "@/lib/demand-api";
+import { OVERVIEW_KEY, getOverview } from "@/lib/overview-api";
 import { COMPETITORS_KEY, getCompetitors, movesForTheme, type Competitor } from "@/lib/competitors-api";
 import { askRole, askSource, coverageText, followUpEstimate, peopleLine, splitThemes, type CoverageTone, type DemandAsk, type DemandImprovement, type DemandResponse, type DemandTheme } from "@/lib/demand";
 
@@ -89,7 +90,7 @@ function ThemeCard({ theme, meta, competitors }: { theme: DemandTheme; meta: Dem
   const quotes = theme.asks.slice(0, 3);
 
   return (
-    <article className={cn("rounded-xl border border-border bg-card p-5", shipped && "opacity-80")}>
+    <article id={`theme-${theme.id}`} className={cn("scroll-mt-20 rounded-xl border border-border bg-card p-5", shipped && "opacity-80")}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h3 className="font-[family-name:var(--font-head)] text-lg font-medium leading-snug">{theme.title}</h3>
@@ -290,8 +291,34 @@ function Improvements({ d, onSuggest, suggesting }: { d: DemandResponse; onSugge
 const SUGGEST_POLL_MS = 10_000;
 const SUGGEST_WAIT_MS = 150_000;
 
+// PlanSummary: the top of the Overview's "What to do", so the plan is the
+// first thing on this page too; the full plan and the leads live there.
+function PlanSummary() {
+  const q = useQuery({ queryKey: OVERVIEW_KEY, queryFn: getOverview, staleTime: 60_000 });
+  const steps = q.data?.plan.this_week ?? [];
+  if (!steps.length) return null;
+  return (
+    <section className="rounded-xl border border-border bg-card p-5" aria-label="This week's plan">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <Text as="h3" className="font-medium">This week</Text>
+        <Link to="/overview" className="text-xs font-medium underline">Full plan and who to reply to</Link>
+      </div>
+      <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm">
+        {steps.map((s, i) => (
+          <li key={`${i}-${s.title}`}>
+            {s.title}
+            {!!s.themes?.length && <span className="text-muted-foreground"> · {s.themes.map((t) => t.title).join(", ")}</span>}
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
 function DemandPage() {
   const qc = useQueryClient();
+  // A link to a theme here (#theme-<id>) opens the section that holds it.
+  const hash = useRouterState({ select: (st) => st.location.hash });
   // Set while suggestions are worked out in the background: the generated_at
   // seen when it started. Cleared after SUGGEST_WAIT_MS.
   const [suggest, setSuggest] = useState<{ from: string | null } | null>(null);
@@ -358,6 +385,8 @@ function DemandPage() {
         </div>
       )}
 
+      {d && <PlanSummary />}
+
       {d && open.length > 0 && <Improvements d={d} onSuggest={() => refresh.mutate()} suggesting={suggesting} />}
 
       {open.length > 0 && (
@@ -380,7 +409,7 @@ function DemandPage() {
       )}
 
       {outside.length > 0 && (
-        <details>
+        <details open={outside.some((t) => hash === `theme-${t.id}`)}>
           <summary className="cursor-pointer text-sm font-medium text-muted-foreground">Outside your product ({outside.length})</summary>
           <p className="mt-1 text-xs text-muted-foreground">Needs that call for a different kind of product. Shown so you can check the call, not as a to-do.</p>
           <div className="mt-3 space-y-3">

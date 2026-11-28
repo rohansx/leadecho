@@ -6,6 +6,7 @@ import { mentionQueueCounts } from "@/lib/api";
 import { INBOX_QUEUES, QUERY_KEYS } from "@/lib/constants";
 import { Logo } from "@/components/marketing/logo";
 import {
+  LayoutDashboard,
   Inbox,
   GitBranch,
   BarChart3,
@@ -31,6 +32,7 @@ const navGroups = [
   {
     label: "Leads",
     items: [
+      { to: "/overview", label: "Overview", icon: LayoutDashboard },
       { to: "/inbox", label: "Inbox", icon: Inbox },
       { to: "/pipeline", label: "Pipeline", icon: GitBranch },
       { to: "/analytics", label: "Analytics", icon: BarChart3 },

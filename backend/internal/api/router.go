@@ -419,6 +419,10 @@ func NewRouter(logger zerolog.Logger, db *pgxpool.Pool, redis *goredis.Client, c
 			r.Get("/chat/threads/{id}/messages", chatH.Messages)
 			r.Delete("/chat/threads/{id}", chatH.DeleteThread)
 			r.Post("/chat/messages/{id}/confirm", chatH.Confirm)
+			// overview: what happened, who to reply to, what to do
+			overviewH := handler.NewOverviewHandler(queries, credits, logger)
+			r.With(middleware.FeatureUse(queries, database.FeatureDemand, logger), middleware.FeatureUse(queries, database.FeatureCompetitors, logger)).Get("/overview", overviewH.Get)
+
 			// demand: what the market is asking for
 			if llmRouter != nil {
 				demandH := handler.NewDemandHandler(&demand.Service{
