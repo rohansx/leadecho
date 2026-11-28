@@ -23,7 +23,10 @@ const (
 	// 5: the classifier says what is still open for the author (open_need);
 	// a first-hand account with nothing open is no longer a lead, and an open
 	// need counts whatever intent tag the post got.
-	ScoringRubric = 5
+	// 6: buyer keywords are scored with the buyer listener, not the brand one
+	// (which skipped posts that never name the product), and the similarity
+	// gate is 0.30 (it dropped real first-customer asks at 0.31-0.40).
+	ScoringRubric = 6
 
 	rescoreWindow = 30 * 24 * time.Hour
 	rescoreBatch  = 100
