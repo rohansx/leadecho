@@ -23,7 +23,7 @@ const (
 	overviewWindow   = 14 * 24 * time.Hour // sources, keywords and competitor moves
 	overviewReplies  = 5
 	overviewIdleKeys = 10
-	overviewThemes   = 3
+	overviewThemes   = 5
 )
 
 type OverviewHandler struct {
@@ -52,7 +52,10 @@ type overviewResponse struct {
 	Happened    struct {
 		LeadsThisWeek int                    `json:"leads_this_week"`
 		LeadsLastWeek int                    `json:"leads_last_week"`
-		Themes        []demand.PlanTheme     `json:"themes"` // most new asks this week
+		Waiting       int                    `json:"waiting"`      // unanswered leads this week
+		DraftsReady   int                    `json:"drafts_ready"` // of those, with a draft
+		NewAsks       int                    `json:"new_asks"`     // demand asks this week, all themes
+		Themes        []demand.PlanTheme     `json:"themes"`       // most new asks this week
 		Moves         []overviewMove         `json:"moves"`
 		Locked        []string               `json:"locked_platforms"` // keywords target them, the plan can't search them
 		ByPlatform    []database.SourceYield `json:"by_platform"`      // this week
@@ -94,6 +97,11 @@ func (h *OverviewHandler) leads(ctx context.Context, ws string, now time.Time, m
 		h.warn(err, ws, "leads")
 	} else {
 		out.ReplyNow = l
+	}
+	if n, d, err := h.q.CountOverviewWaiting(ctx, ws, now.Add(-overviewWeek), minScore); err != nil {
+		h.warn(err, ws, "waiting")
+	} else {
+		out.Happened.Waiting, out.Happened.DraftsReady = n, d
 	}
 	// Last week is the window minus this week: shown only when both loaded.
 	week, err := h.q.ListSourceYield(ctx, ws, now.Add(-overviewWeek), minScore)
@@ -138,6 +146,9 @@ func (h *OverviewHandler) demandPlan(ctx context.Context, ws string, now time.Ti
 	themes, _ := demand.Fold(state.View(now))
 	out.Plan = demand.BuildPlan(themes, state.Improvements)
 	out.Happened.Themes = growingThemes(themes, overviewThemes)
+	for _, t := range themes {
+		out.Happened.NewAsks += t.NewThisWeek
+	}
 }
 
 // growingThemes returns the themes with the most new asks this week.

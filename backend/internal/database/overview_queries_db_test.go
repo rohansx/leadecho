@@ -73,6 +73,9 @@ VALUES ($1, $2, $3::platform_type, $4, 'https://x/'||$4, 'title '||$4, 'body', $
 	if err != nil || len(leads) != 2 || leads[0].MentionID != best || !leads[0].HasDraft || leads[1].HasDraft {
 		t.Fatalf("reply-now = %+v, %v; want p1 (draft) then p2", leads, err)
 	}
+	if waiting, drafted, err := q.CountOverviewWaiting(ctx, ws.ID, since, LeadMinScore); err != nil || waiting != 2 || drafted != 1 {
+		t.Fatalf("waiting %d, drafted %d, %v; want 2 and 1", waiting, drafted, err)
+	}
 	yield, err := q.ListSourceYield(ctx, ws.ID, since, LeadMinScore)
 	if err != nil || len(yield) != 2 {
 		t.Fatalf("yield = %+v, %v", yield, err)

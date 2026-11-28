@@ -1,21 +1,21 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { deadSources, leadSources, leadsLine } from "./overview.ts";
+import { barWidth, platformName, trend } from "./overview.ts";
 
-test("leadsLine compares this week's leads with last week's", () => {
-  assert.equal(leadsLine(12, 2), "12 new leads this week (up from 2)");
-  assert.equal(leadsLine(1, 4), "1 new lead this week (down from 4)");
-  assert.equal(leadsLine(3, 3), "3 new leads this week, same as last week");
-  assert.equal(leadsLine(0, 0), "0 new leads this week");
+test("trend compares this week's leads with last week's", () => {
+  assert.deepEqual(trend(8, 63), { text: "down from 63", dir: "down" });
+  assert.deepEqual(trend(12, 2), { text: "up from 2", dir: "up" });
+  assert.deepEqual(trend(5, 5), { text: "same as last week", dir: "flat" });
 });
 
-test("leadSources lists only platforms that found leads, most first", () => {
-  const ys = [
-    { platform: "devto", posts: 100, leads: 0 },
-    { platform: "linkedin", posts: 11, leads: 4 },
-    { platform: "reddit", posts: 110, leads: 28 },
-  ];
-  assert.equal(leadSources(ys), "Reddit 28 · LinkedIn 4");
-  assert.equal(leadSources(null), "");
-  assert.deepEqual(deadSources(ys).map((y) => y.platform), ["devto"]);
+test("barWidth keeps a small count visible and an empty one empty", () => {
+  assert.equal(barWidth(0, 10), 0);
+  assert.equal(barWidth(1, 1000), 2);
+  assert.equal(barWidth(50, 100), 50);
+  assert.equal(barWidth(3, 0), 0);
+});
+
+test("platformName", () => {
+  assert.equal(platformName("hackernews"), "Hacker News");
+  assert.equal(platformName("mastodon"), "mastodon");
 });

@@ -2,6 +2,7 @@
 // people (name, company, any username or email, their Person360 headline)
 // and posts (their text, title or author) in the workspace.
 import { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { FileText, Search, User, X } from "lucide-react";
@@ -15,6 +16,7 @@ type Hit =
 // The sidebar's pages (kept here, not imported: the sidebar file may only
 // export components). Add a line when a page is added to the nav.
 const PAGES: { to: string; label: string }[] = [
+  { to: "/overview", label: "Overview" },
   { to: "/inbox", label: "Inbox" },
   { to: "/pipeline", label: "Pipeline" },
   { to: "/analytics", label: "Analytics" },
@@ -79,10 +81,10 @@ export function GlobalSearch() {
   });
 
   const hits: Hit[] = useMemo(() => {
-    const lower = q.toLowerCase();
-    const pages: Hit[] = lower
-      ? PAGES.filter((p) => p.label.toLowerCase().includes(lower)).map((p) => ({ kind: "page", key: `page:${p.to}`, label: p.label, to: p.to }))
-      : [];
+    // Pages match from the first letter (and all show before typing), so the
+    // box doubles as quick navigation; people and posts need 2 characters.
+    const lower = text.trim().toLowerCase();
+    const pages: Hit[] = PAGES.filter((p) => !lower || p.label.toLowerCase().includes(lower)).map((p) => ({ kind: "page", key: `page:${p.to}`, label: p.label, to: p.to }));
     const people: Hit[] = (data?.people ?? [])
       .filter((p) => p.mention_id)
       .map((p) => ({
@@ -99,8 +101,8 @@ export function GlobalSearch() {
       sub: [p.platform, p.author && `@${p.author}`, new Date(p.posted_at).toLocaleDateString()].filter(Boolean).join(" · "),
       mentionId: p.mention_id,
     }));
-    return [...pages, ...people, ...posts];
-  }, [data, q]);
+    return q.length >= 2 ? [...pages, ...people, ...posts] : pages;
+  }, [data, q, text]);
 
   const go = (h: Hit) => {
     hide();
@@ -137,8 +139,11 @@ export function GlobalSearch() {
         <kbd className="hidden rounded border border-border px-1.5 text-[10px] sm:inline">{isMac ? "⌘K" : "Ctrl K"}</kbd>
       </button>
 
-      {open && (
-        <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/30 px-4 pt-[12vh] backdrop-blur-sm" onMouseDown={hide}>
+      {/* Portalled to <body>: the header's backdrop-blur makes it the
+          containing block for fixed children, which trapped the overlay in
+          the header strip (no page blur, outside clicks ignored). */}
+      {open && createPortal(
+        <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/40 px-4 pt-[12vh] backdrop-blur-md" onMouseDown={hide}>
           <div
             role="dialog"
             aria-modal="true"
@@ -168,7 +173,9 @@ export function GlobalSearch() {
               )}
             </div>
             <ul id="global-search-results" role="listbox" className="max-h-[60vh] overflow-y-auto p-1.5">
-              {q.length < 2 && <li className="px-3 py-6 text-center text-sm text-muted-foreground">Type at least 2 characters.</li>}
+              {text.trim().length === 1 && hits.length === 0 && (
+                <li className="px-3 py-6 text-center text-sm text-muted-foreground">Keep typing to search people and posts.</li>
+              )}
               {q.length >= 2 && isError && <li className="px-3 py-6 text-center text-sm text-muted-foreground">Search failed. Try again.</li>}
               {q.length >= 2 && !isError && !isFetching && hits.length === 0 && (
                 <li className="px-3 py-6 text-center text-sm text-muted-foreground">Nothing found for “{q}”.</li>
@@ -197,7 +204,8 @@ export function GlobalSearch() {
               {isFetching && <li className="px-3 py-2 text-xs text-muted-foreground">Searching…</li>}
             </ul>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </>
   );
