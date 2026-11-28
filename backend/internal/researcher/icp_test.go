@@ -72,3 +72,14 @@ func TestSimilarityFromMeta(t *testing.T) {
 		t.Errorf("bad json: got %v", got)
 	}
 }
+
+// The stage-2 floor is 0.30: a post kept at 0.35 matched a pain point a
+// little and must score above one at the floor, not the same flat zero.
+func TestICPFitScoreSimilarityFloor(t *testing.T) {
+	base := ICPSignals{RelevanceScore: 7, ConversionProbability: 0.3}
+	at, above := base, base
+	at.ProfileSimilarity, above.ProfileSimilarity = 0.30, 0.35
+	if a, b := ICPFitScore(at), ICPFitScore(above); b <= a {
+		t.Errorf("similarity 0.35 scores %.2f, not above 0.30's %.2f", b, a)
+	}
+}

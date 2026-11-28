@@ -87,11 +87,12 @@ func ICPFitScore(s ICPSignals) float32 {
 	}
 	firmo = enrichedFirmo(s, firmo)
 
-	// Similarity below the 0.40 stage-2 gate never reaches here; map 0.40–0.80 → 0–1.
+	// Similarity below the 0.30 stage-2 gate (monitor.minPainPointSimilarity)
+	// never reaches here; map 0.30–0.80 → 0–1.
 	if s.ProfileSimilarity <= 0 {
 		return float32(round2(0.75*intent + 0.25*firmo))
 	}
-	match := clamp01((s.ProfileSimilarity - 0.40) / 0.40)
+	match := clamp01((s.ProfileSimilarity - 0.30) / 0.50)
 	return float32(round2(0.45*match + 0.35*intent + 0.20*firmo))
 }
 
