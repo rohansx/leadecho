@@ -387,8 +387,11 @@ func (m *Monitor) IngestSignals(ctx context.Context, wsID string, alerts []Signa
 }
 
 // minPainPointSimilarity is the cosine similarity a post needs to the nearest
-// embedded pain point to reach classification.
-const minPainPointSimilarity = 0.40
+// embedded pain point to reach classification. Pain points are short labels
+// ("No budget for acquisition"), so a full post rarely measures high: at 0.40
+// the cut dropped real first-customer asks (0.31-0.398) while the noise filter
+// before it dropped none. 0.30 costs about 13% more classifications.
+const minPainPointSimilarity = 0.30
 
 // lowPainPointSimilarity: skip only when the workspace has embedded pain
 // points to compare against and the nearest is too far. No embedded pain
