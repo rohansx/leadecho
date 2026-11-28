@@ -19,6 +19,7 @@ import { Route as DashboardWorkflowsRouteImport } from "./routes/_dashboard/work
 import { Route as DashboardSettingsRouteImport } from "./routes/_dashboard/settings"
 import { Route as DashboardProfilesRouteImport } from "./routes/_dashboard/profiles"
 import { Route as DashboardPipelineRouteImport } from "./routes/_dashboard/pipeline"
+import { Route as DashboardOverviewRouteImport } from "./routes/_dashboard/overview"
 import { Route as DashboardOpsRouteImport } from "./routes/_dashboard/ops"
 import { Route as DashboardKnowledgeBaseRouteImport } from "./routes/_dashboard/knowledge-base"
 import { Route as DashboardKeywordsRouteImport } from "./routes/_dashboard/keywords"
@@ -81,6 +82,11 @@ const DashboardProfilesRoute = DashboardProfilesRouteImport.update({
 const DashboardPipelineRoute = DashboardPipelineRouteImport.update({
   id: "/pipeline",
   path: "/pipeline",
+  getParentRoute: () => DashboardRoute,
+} as any)
+const DashboardOverviewRoute = DashboardOverviewRouteImport.update({
+  id: "/overview",
+  path: "/overview",
   getParentRoute: () => DashboardRoute,
 } as any)
 const DashboardOpsRoute = DashboardOpsRouteImport.update({
@@ -179,6 +185,7 @@ export interface FileRoutesByFullPath {
   "/keywords": typeof DashboardKeywordsRoute
   "/knowledge-base": typeof DashboardKnowledgeBaseRoute
   "/ops": typeof DashboardOpsRoute
+  "/overview": typeof DashboardOverviewRoute
   "/pipeline": typeof DashboardPipelineRoute
   "/profiles": typeof DashboardProfilesRoute
   "/settings": typeof DashboardSettingsRoute
@@ -204,6 +211,7 @@ export interface FileRoutesByTo {
   "/keywords": typeof DashboardKeywordsRoute
   "/knowledge-base": typeof DashboardKnowledgeBaseRoute
   "/ops": typeof DashboardOpsRoute
+  "/overview": typeof DashboardOverviewRoute
   "/pipeline": typeof DashboardPipelineRoute
   "/profiles": typeof DashboardProfilesRoute
   "/settings": typeof DashboardSettingsRoute
@@ -232,6 +240,7 @@ export interface FileRoutesById {
   "/_dashboard/keywords": typeof DashboardKeywordsRoute
   "/_dashboard/knowledge-base": typeof DashboardKnowledgeBaseRoute
   "/_dashboard/ops": typeof DashboardOpsRoute
+  "/_dashboard/overview": typeof DashboardOverviewRoute
   "/_dashboard/pipeline": typeof DashboardPipelineRoute
   "/_dashboard/profiles": typeof DashboardProfilesRoute
   "/_dashboard/settings": typeof DashboardSettingsRoute
@@ -259,6 +268,7 @@ export interface FileRouteTypes {
     | "/keywords"
     | "/knowledge-base"
     | "/ops"
+    | "/overview"
     | "/pipeline"
     | "/profiles"
     | "/settings"
@@ -284,6 +294,7 @@ export interface FileRouteTypes {
     | "/keywords"
     | "/knowledge-base"
     | "/ops"
+    | "/overview"
     | "/pipeline"
     | "/profiles"
     | "/settings"
@@ -311,6 +322,7 @@ export interface FileRouteTypes {
     | "/_dashboard/keywords"
     | "/_dashboard/knowledge-base"
     | "/_dashboard/ops"
+    | "/_dashboard/overview"
     | "/_dashboard/pipeline"
     | "/_dashboard/profiles"
     | "/_dashboard/settings"
@@ -396,6 +408,13 @@ declare module "@tanstack/react-router" {
       path: "/pipeline"
       fullPath: "/pipeline"
       preLoaderRoute: typeof DashboardPipelineRouteImport
+      parentRoute: typeof DashboardRoute
+    }
+    "/_dashboard/overview": {
+      id: "/_dashboard/overview"
+      path: "/overview"
+      fullPath: "/overview"
+      preLoaderRoute: typeof DashboardOverviewRouteImport
       parentRoute: typeof DashboardRoute
     }
     "/_dashboard/ops": {
@@ -534,6 +553,7 @@ interface DashboardRouteChildren {
   DashboardKeywordsRoute: typeof DashboardKeywordsRoute
   DashboardKnowledgeBaseRoute: typeof DashboardKnowledgeBaseRoute
   DashboardOpsRoute: typeof DashboardOpsRoute
+  DashboardOverviewRoute: typeof DashboardOverviewRoute
   DashboardPipelineRoute: typeof DashboardPipelineRoute
   DashboardProfilesRoute: typeof DashboardProfilesRoute
   DashboardSettingsRoute: typeof DashboardSettingsRoute
@@ -552,6 +572,7 @@ const DashboardRouteChildren: DashboardRouteChildren = {
   DashboardKeywordsRoute: DashboardKeywordsRoute,
   DashboardKnowledgeBaseRoute: DashboardKnowledgeBaseRoute,
   DashboardOpsRoute: DashboardOpsRoute,
+  DashboardOverviewRoute: DashboardOverviewRoute,
   DashboardPipelineRoute: DashboardPipelineRoute,
   DashboardProfilesRoute: DashboardProfilesRoute,
   DashboardSettingsRoute: DashboardSettingsRoute,

@@ -1,0 +1,113 @@
+package database
+
+import (
+	"context"
+	"time"
+)
+
+// OverviewLead is a lead waiting for a reply, for the Overview page.
+type OverviewLead struct {
+	MentionID string    `json:"mention_id"`
+	Platform  string    `json:"platform"`
+	Author    string    `json:"author"`
+	Title     string    `json:"title"`
+	URL       string    `json:"url"`
+	Score     float64   `json:"score"`
+	Why       string    `json:"why"`
+	At        time.Time `json:"at"`
+	HasDraft  bool      `json:"has_draft"`
+}
+
+// ListOverviewLeads returns the best leads posted since `since` that nobody
+// has acted on (status new), highest score first. Hand-written.
+func (q *Queries) ListOverviewLeads(ctx context.Context, workspaceID string, since time.Time, minScore float64, limit int32) ([]OverviewLead, error) {
+	rows, err := q.db.Query(ctx, `
+SELECT m.id::text, m.platform::text, COALESCE(m.author_username, ''), LEFT(COALESCE(NULLIF(m.title, ''), m.content), 160), m.url,
+       m.relevance_score::float8, LEFT(COALESCE(m.scoring_metadata->>'reasoning', ''), 240),
+       COALESCE(m.platform_created_at, m.created_at),
+       EXISTS (SELECT 1 FROM replies r WHERE r.mention_id = m.id AND r.status = 'draft')
+FROM mentions m
+WHERE m.workspace_id = $1 AND COALESCE(m.platform_created_at, m.created_at) >= $2 AND m.status = 'new' AND m.relevance_score >= $3
+ORDER BY m.relevance_score DESC, m.created_at DESC
+LIMIT $4`, workspaceID, since, minScore, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []OverviewLead
+	for rows.Next() {
+		var l OverviewLead
+		if err := rows.Scan(&l.MentionID, &l.Platform, &l.Author, &l.Title, &l.URL, &l.Score, &l.Why, &l.At, &l.HasDraft); err != nil {
+			return nil, err
+		}
+		out = append(out, l)
+	}
+	return out, rows.Err()
+}
+
+// SourceYield is how many posts a platform brought in a window and how many
+// of them were leads.
+type SourceYield struct {
+	Platform string `json:"platform"`
+	Posts    int    `json:"posts"`
+	Leads    int    `json:"leads"`
+}
+
+// ListSourceYield counts posts and leads per platform stored since `since`,
+// most posts first. A lead voted away (spam, archived) is not counted.
+// Hand-written.
+func (q *Queries) ListSourceYield(ctx context.Context, workspaceID string, since time.Time, minScore float64) ([]SourceYield, error) {
+	rows, err := q.db.Query(ctx, `
+SELECT platform::text, count(*)::int,
+       count(*) FILTER (WHERE relevance_score >= $3 AND status NOT IN ('spam', 'archived'))::int
+FROM mentions WHERE workspace_id = $1 AND created_at >= $2
+GROUP BY platform ORDER BY count(*) DESC`, workspaceID, since, minScore)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []SourceYield
+	for rows.Next() {
+		var s SourceYield
+		if err := rows.Scan(&s.Platform, &s.Posts, &s.Leads); err != nil {
+			return nil, err
+		}
+		out = append(out, s)
+	}
+	return out, rows.Err()
+}
+
+// IdleKeyword is an active keyword with no lead in the window.
+type IdleKeyword struct {
+	ID    string `json:"id"`
+	Term  string `json:"term"`
+	Posts int    `json:"posts"`
+}
+
+// ListIdleKeywords returns active keywords created before `olderThan` that
+// found no lead since `since`, the ones pulling the most posts (noise)
+// first. Hand-written.
+func (q *Queries) ListIdleKeywords(ctx context.Context, workspaceID string, since, olderThan time.Time, minScore float64) ([]IdleKeyword, error) {
+	rows, err := q.db.Query(ctx, `
+SELECT k.id::text, k.term, count(m.id)::int
+FROM keywords k
+LEFT JOIN mentions m ON m.workspace_id = k.workspace_id AND m.created_at >= $2
+     AND (m.keyword_id = k.id OR k.term = ANY(m.keyword_matches))
+WHERE k.workspace_id = $1 AND k.is_active AND k.created_at < $4
+GROUP BY k.id, k.term
+HAVING count(m.id) FILTER (WHERE m.relevance_score >= $3 AND m.status NOT IN ('spam', 'archived')) = 0
+ORDER BY count(m.id) DESC, k.term`, workspaceID, since, minScore, olderThan)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []IdleKeyword
+	for rows.Next() {
+		var k IdleKeyword
+		if err := rows.Scan(&k.ID, &k.Term, &k.Posts); err != nil {
+			return nil, err
+		}
+		out = append(out, k)
+	}
+	return out, rows.Err()
+}

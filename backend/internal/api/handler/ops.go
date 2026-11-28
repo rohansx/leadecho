@@ -194,7 +194,11 @@ func (h *OpsHandler) Workspaces(w http.ResponseWriter, r *http.Request) {
 // that its plan and paid-data switch lock (sorted, nil when none): those
 // keywords are skipped on every scan.
 func lockedTargets(plan string, paidData bool, keywordPlatforms []string) []string {
-	locked := billing.LockedFor(plan, paidData)
+	return lockedIn(billing.LockedFor(plan, paidData), keywordPlatforms)
+}
+
+// lockedIn returns the keyword platforms that are locked, sorted (nil: none).
+func lockedIn(locked map[string]bool, keywordPlatforms []string) []string {
 	var out []string
 	for _, p := range keywordPlatforms {
 		if locked[p] {
