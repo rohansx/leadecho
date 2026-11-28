@@ -183,6 +183,9 @@ type Querier interface {
 	// Idempotent on (workspace_id, ref): returns no row when the grant already happened.
 	GrantCredits(ctx context.Context, arg GrantCreditsParams) (int32, error)
 	HasConsumerProcessedEvent(ctx context.Context, arg HasConsumerProcessedEventParams) (bool, error)
+	// The author already has a post at or above min_score on this platform in
+	// this workspace within the lookback window (a reworded cross-post).
+	HasRecentLeadByAuthor(ctx context.Context, arg HasRecentLeadByAuthorParams) (bool, error)
 	HasWorkflowExecutionForMention(ctx context.Context, arg HasWorkflowExecutionForMentionParams) (bool, error)
 	IncrementUTMClicks(ctx context.Context, code string) error
 	IncrementWorkflowTriggerCount(ctx context.Context, id string) (Workflow, error)

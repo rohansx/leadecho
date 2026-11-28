@@ -253,6 +253,9 @@ function OpsPage() {
                     </td>
                     <td className="py-2 pr-3">
                       <Toggle on={w.paid_data} label={`Paid data for ${w.name}`} disabled={act.isPending} onChange={(v) => act.mutate(() => setPaidData(w.id, v))} />
+                      {w.locked_platforms?.length ? (
+                        <p className="mt-1 text-xs text-amber-600 dark:text-amber-400">Keywords skipped: {w.locked_platforms.join(", ")}</p>
+                      ) : null}
                     </td>
                     <td className="py-2 pr-3">
                       <Toggle on={!w.scanning_paused} label={`Scanning for ${w.name}`} disabled={act.isPending} onChange={(on) => act.mutate(() => setScanning(w.id, !on))} />

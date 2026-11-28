@@ -14,6 +14,18 @@ SELECT EXISTS (
       )
 )::bool AS duplicate;
 
+-- name: HasRecentLeadByAuthor :one
+-- The author already has a post at or above min_score on this platform in
+-- this workspace within the lookback window (a reworded cross-post).
+SELECT EXISTS (
+    SELECT 1 FROM mentions
+    WHERE workspace_id = @workspace_id
+      AND platform = @platform
+      AND lower(author_username) = lower(@author_username::text)
+      AND relevance_score >= @min_score::real
+      AND created_at > now() - make_interval(days => @lookback_days::int)
+)::bool AS has_lead;
+
 -- name: SetMentionDedupeKeys :exec
 UPDATE mentions
 SET canonical_url = @canonical_url, content_simhash = @content_simhash

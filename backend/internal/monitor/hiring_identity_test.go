@@ -240,8 +240,10 @@ func TestHiringLeadScoreIsOnFit(t *testing.T) {
 		return hiringLeadScore(f, now)
 	}
 	top := score(nil)
-	if top > 10 || top < 8 {
-		t.Fatalf("best fit scores %.2f", top)
+	// A job post is inferred demand: even the best fit ranks under a post
+	// where someone asks for the product in their own words (7 and up).
+	if top >= autoDraftMinScore || top < leadScoreThreshold+0.8 {
+		t.Fatalf("best fit scores %.2f, want just under %.1f", top, autoDraftMinScore)
 	}
 	wrongPerson := score(func(f *leadFit) { f.contact = 0 })
 	catchAll := score(func(f *leadFit) { f.email = "catch_all" })
@@ -309,5 +311,19 @@ func TestNumericCompanyPageIsUnknown(t *testing.T) {
 	got := confirmContact(job.Company, jobIdentity(job, hiringCompany{size: 120, domain: "acmerobotics.example"}), 5000, foundPerson{Name: "Sam Okoye", Title: "VP Engineering"}, c)
 	if !got.confirmed {
 		t.Errorf("same website, page given as a number: %+v", got)
+	}
+}
+
+// A prospect ranks a little under a hiring signal of the same contact
+// quality, but its own fit order survives the discount: the scale is under
+// one point now, so a discount sized for the old scale flattened every
+// prospect to the threshold.
+func TestProspectDiscountKeepsFitOrder(t *testing.T) {
+	now := time.Now()
+	prospect := func(f leadFit) float64 { return hiringLeadScore(f, now) - prospectScoreDiscount }
+	best := prospect(leadFit{contact: maxContactFit, sizeFits: true, email: "verified"})
+	mid := prospect(leadFit{contact: 1, sizeFits: true})
+	if !(best > mid && mid > leadScoreThreshold) {
+		t.Errorf("prospect scores best %.2f, mid %.2f: want best > mid > %.1f", best, mid, leadScoreThreshold)
 	}
 }

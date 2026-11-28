@@ -208,12 +208,12 @@ func emailCaveat(label string) string {
 // ---- who to write to --------------------------------------------------------
 
 var (
-	engTitleRe     = regexp.MustCompile(`(?i)\b(engineer\w*|technology|technical|software|cto|r&d|developer\w*|development|platform|architect\w*)\b`)
-	talentTitleRe  = regexp.MustCompile(`(?i)\b(recruit\w*|talent|people|hiring|human resources|hr)\b`)
-	founderTitleRe = regexp.MustCompile(`(?i)\b(founder|owner|ceo|chief executive)\b`)
-	execTitleRe    = regexp.MustCompile(`(?i)\b(chief|c[a-z]o|[se]?vp|vice president|president|founder|owner)\b`)
-	juniorRoleRe   = regexp.MustCompile(`(?i)\b(junior|jr|entry[- ]level|graduate|associate|intern\w*)\b`)
-	buyerTitleSplitRe   = regexp.MustCompile(`(?i),|\bor\b|/`)
+	engTitleRe        = regexp.MustCompile(`(?i)\b(engineer\w*|technology|technical|software|cto|r&d|developer\w*|development|platform|architect\w*)\b`)
+	talentTitleRe     = regexp.MustCompile(`(?i)\b(recruit\w*|talent|people|hiring|human resources|hr)\b`)
+	founderTitleRe    = regexp.MustCompile(`(?i)\b(founder|owner|ceo|chief executive)\b`)
+	execTitleRe       = regexp.MustCompile(`(?i)\b(chief|c[a-z]o|[se]?vp|vice president|president|founder|owner)\b`)
+	juniorRoleRe      = regexp.MustCompile(`(?i)\b(junior|jr|entry[- ]level|graduate|associate|intern\w*)\b`)
+	buyerTitleSplitRe = regexp.MustCompile(`(?i),|\bor\b|/`)
 )
 
 const (
@@ -323,8 +323,13 @@ type leadFit struct {
 // (+0.3), and is the signal fresh (+0.3). Whether the email could be verified
 // only nudges it (+0.2). A confirmed lead never scores under the lead
 // threshold: it was confirmed, and the score only orders the inbox.
+//
+// The fit points are then squeezed into [threshold, threshold+inferredSpan):
+// a job post or funding round is inferred demand, so even the best fit ranks
+// under a post where someone asks for the product in their own words (7+).
 func hiringLeadScore(f leadFit, now time.Time) float64 {
-	s := leadScoreThreshold + 0.4*float64(min(max(f.contact, 0), maxContactFit)) + 0.4*float64(f.country)
+	const maxFit, inferredSpan = 0.4*maxContactFit + 0.4 + 0.3 + 0.3 + 0.2, 0.95
+	s := 0.4*float64(min(max(f.contact, 0), maxContactFit)) + 0.4*float64(f.country)
 	if f.sizeFits {
 		s += 0.3
 	}
@@ -339,5 +344,6 @@ func hiringLeadScore(f leadFit, now time.Time) float64 {
 	if f.email == "verified" {
 		s += 0.2
 	}
-	return math.Round(max(s, leadScoreThreshold)*100) / 100
+	s = leadScoreThreshold + inferredSpan*max(s, 0)/maxFit
+	return math.Round(s*100) / 100
 }

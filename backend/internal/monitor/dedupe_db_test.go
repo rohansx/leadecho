@@ -60,4 +60,32 @@ func TestInsertMentionDedupeDB(t *testing.T) {
 	if err := pool.QueryRow(ctx, `SELECT count(*) FROM mentions WHERE workspace_id = $1 AND canonical_url IS NOT NULL AND content_simhash IS NOT NULL`, wsID).Scan(&n); err != nil || n != 2 {
 		t.Fatalf("rows with dedupe keys = %d (%v), want 2", n, err)
 	}
+
+	// The same person reworded the ask and posted it in another subreddit:
+	// one person, one lead. Only once their first post is a lead, and only
+	// on platforms where a username is a person.
+	if _, err := pool.Exec(ctx, `UPDATE mentions SET relevance_score = 7.5 WHERE workspace_id = $1 AND author_username = 'alice'`, wsID); err != nil {
+		t.Fatal(err)
+	}
+	reworded := "Our ecommerce shop needs to move off Mailchimp since prices rose, what email tool do small stores use these days"
+	again := []struct {
+		name string
+		p    database.CreateMentionParams
+		want bool
+	}{
+		{"same lead author, reworded cross-post", mk("a5", "https://reddit.com/r/z/comments/a5", "alice", reworded), false},
+		{"author whose post is not a lead", mk("a6", "https://reddit.com/r/z/comments/a6", "carol", "Which payroll provider handles contractors in Portugal and Spain without a local entity, we tried two already"), true},
+	}
+	ih := mk("a7", "https://news.google.com/rss/articles/a7", "alice", reworded+" on indie hackers")
+	ih.Platform = "indiehackers"
+	again = append(again, struct {
+		name string
+		p    database.CreateMentionParams
+		want bool
+	}{"placeholder-author platform", ih, true})
+	for _, tt := range again {
+		if got := m.insertMention(ctx, tt.p, "kw") != nil; got != tt.want {
+			t.Errorf("%s: inserted = %v, want %v", tt.name, got, tt.want)
+		}
+	}
 }

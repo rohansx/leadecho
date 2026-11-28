@@ -48,8 +48,38 @@ func (m *Monitor) dropBeforeInsert(ctx context.Context, p database.CreateMention
 	}
 	if dup {
 		m.logger.Debug().Str("url", p.Url).Msg("monitor: dropped duplicate mention")
+		return keys, true
 	}
-	return keys, dup
+	return keys, m.leadAuthorRepost(ctx, p)
+}
+
+// namedAuthorPlatforms are the sources whose username is one person. Not
+// indiehackers (read through a feed that names every author "indiehacker")
+// or linkedin (company signals carry a company or contact name).
+var namedAuthorPlatforms = map[string]bool{
+	"reddit": true, "hackernews": true, "devto": true, "bluesky": true, "twitter": true, "lobsters": true,
+}
+
+// leadAuthorRepost reports whether the author already has a lead from this
+// platform in the lookback window: the same ask reworded and cross-posted to
+// another community is one person to answer, not a second lead. Fails open.
+func (m *Monitor) leadAuthorRepost(ctx context.Context, p database.CreateMentionParams) bool {
+	author := p.AuthorUsername.String
+	if !namedAuthorPlatforms[p.Platform] || author == "" || author == "[deleted]" {
+		return false
+	}
+	has, err := m.q.HasRecentLeadByAuthor(ctx, database.HasRecentLeadByAuthorParams{
+		WorkspaceID: p.WorkspaceID, Platform: p.Platform, AuthorUsername: author,
+		MinScore: float32(leadScoreThreshold), LookbackDays: dedupeLookbackDays,
+	})
+	if err != nil {
+		m.logger.Warn().Err(err).Str("url", p.Url).Msg("monitor: author repost lookup failed, inserting")
+		return false
+	}
+	if has {
+		m.logger.Debug().Str("url", p.Url).Str("author", author).Msg("monitor: dropped repost by a lead's author")
+	}
+	return has
 }
 
 func (m *Monitor) recordDedupeKeys(ctx context.Context, wsID, mentionID string, k dedupeKeys) {

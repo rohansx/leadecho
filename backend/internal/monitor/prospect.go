@@ -49,8 +49,9 @@ const (
 	maxProspectName           = 120
 
 	// A prospect has no event behind it, so it ranks under a hiring signal
-	// with the same contact quality.
-	prospectScoreDiscount = 0.5
+	// with the same contact quality. Sized for hiringLeadScore's sub-point
+	// scale (6.0-6.95): about a fifth of it, so prospects keep their order.
+	prospectScoreDiscount = 0.2
 )
 
 // ProspectJudge checks a company search's results against a segment.

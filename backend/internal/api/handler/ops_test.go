@@ -3,6 +3,7 @@ package handler
 import (
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"testing"
 
 	"leadecho/internal/api/middleware"
@@ -44,6 +45,27 @@ func TestRequireOps(t *testing.T) {
 		c.h.RequireOps(ok).ServeHTTP(w, r)
 		if w.Code != c.want {
 			t.Errorf("%s: code=%d want %d", c.name, w.Code, c.want)
+		}
+	}
+}
+
+// A comp Pro workspace with paid data off has keywords on Reddit that never
+// run: the console names those platforms so the operator sees it.
+func TestLockedTargets(t *testing.T) {
+	cases := []struct {
+		plan      string
+		paid      bool
+		platforms []string
+		want      []string
+	}{
+		{"pro", false, []string{"devto", "hackernews", "linkedin", "reddit"}, []string{"linkedin", "reddit"}},
+		{"pro", true, []string{"devto", "reddit", "twitter"}, nil},
+		{"free", false, []string{"devto", "hackernews"}, nil},
+		{"pro", false, nil, nil},
+	}
+	for _, c := range cases {
+		if got := lockedTargets(c.plan, c.paid, c.platforms); !slices.Equal(got, c.want) {
+			t.Errorf("lockedTargets(%s, paid=%v, %v) = %v, want %v", c.plan, c.paid, c.platforms, got, c.want)
 		}
 	}
 }
