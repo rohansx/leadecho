@@ -45,6 +45,18 @@ LIMIT $4`, workspaceID, since, minScore, limit)
 	return out, rows.Err()
 }
 
+// CountOverviewWaiting counts the leads ListOverviewLeads draws from (all of
+// them, not just the shown ones) and how many have a draft ready.
+func (q *Queries) CountOverviewWaiting(ctx context.Context, workspaceID string, since time.Time, minScore float64) (waiting, drafted int, err error) {
+	err = q.db.QueryRow(ctx, `
+SELECT count(*)::int,
+       count(*) FILTER (WHERE EXISTS (SELECT 1 FROM replies r WHERE r.mention_id = m.id AND r.status = 'draft'))::int
+FROM mentions m
+WHERE m.workspace_id = $1 AND COALESCE(m.platform_created_at, m.created_at) >= $2 AND m.status = 'new' AND m.relevance_score >= $3`,
+		workspaceID, since, minScore).Scan(&waiting, &drafted)
+	return waiting, drafted, err
+}
+
 // SourceYield is how many posts a platform brought in a window and how many
 // of them were leads.
 type SourceYield struct {

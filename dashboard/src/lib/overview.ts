@@ -62,6 +62,9 @@ export interface Overview {
   happened: {
     leads_this_week: number;
     leads_last_week: number;
+    waiting: number;
+    drafts_ready: number;
+    new_asks: number;
     themes: PlanTheme[] | null;
     moves: OverviewMove[] | null;
     locked_platforms: string[] | null;
@@ -93,25 +96,15 @@ export function platformName(p: string): string {
   return PLATFORM_NAMES[p] ?? p;
 }
 
-const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
-
-/** "12 new leads this week (up from 2)". */
-export function leadsLine(thisWeek: number, lastWeek: number): string {
-  const head = `${plural(thisWeek, "new lead", "new leads")} this week`;
-  if (thisWeek === lastWeek) return lastWeek === 0 ? head : `${head}, same as last week`;
-  return `${head} (${thisWeek > lastWeek ? "up" : "down"} from ${lastWeek})`;
+/** This week's leads against last week's: "up from 2", "down from 63", "same as last week". */
+export function trend(thisWeek: number, lastWeek: number): { text: string; dir: "up" | "down" | "flat" } {
+  if (thisWeek === lastWeek) return { text: "same as last week", dir: "flat" };
+  const up = thisWeek > lastWeek;
+  return { text: `${up ? "up" : "down"} from ${lastWeek}`, dir: up ? "up" : "down" };
 }
 
-/** "Reddit 28 · LinkedIn 4": platforms with leads this week, most first. */
-export function leadSources(ys: SourceYield[] | null): string {
-  return (ys ?? [])
-    .filter((y) => y.leads > 0)
-    .sort((a, b) => b.leads - a.leads)
-    .map((y) => `${platformName(y.platform)} ${y.leads}`)
-    .join(" · ");
-}
-
-/** Sources that brought posts in the window but no lead: the ones to fix or drop. */
-export function deadSources(ys: SourceYield[] | null): SourceYield[] {
-  return (ys ?? []).filter((y) => y.posts > 0 && y.leads === 0);
+/** Width (0-100) of a bar for n against the largest value; at least 2 so a small count still shows. */
+export function barWidth(n: number, max: number): number {
+  if (n <= 0 || max <= 0) return 0;
+  return Math.max(2, Math.round((n / max) * 100));
 }
