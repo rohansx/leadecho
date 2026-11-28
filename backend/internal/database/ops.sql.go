@@ -108,6 +108,8 @@ SELECT w.id, w.name, w.created_at, w.plan, w.plan_source, w.credit_balance, w.ke
        w.paid_data, w.scanning_paused, w.dodo_subscription_id, w.plan_renews_at,
        coalesce((SELECT u.email FROM users u WHERE u.workspace_id = w.id ORDER BY u.created_at LIMIT 1), '')::text AS owner_email,
        (SELECT count(*) FROM keywords k WHERE k.workspace_id = w.id AND k.is_active)::int AS active_keywords,
+       coalesce((SELECT array_agg(DISTINCT p::text ORDER BY p::text) FROM keywords k, unnest(k.platforms) p
+                 WHERE k.workspace_id = w.id AND k.is_active), '{}')::text[] AS keyword_platforms,
        coalesce((SELECT max(m.created_at) FROM mentions m WHERE m.workspace_id = w.id), w.created_at)::timestamptz AS last_post_at,
        coalesce((SELECT sum(c.credits) FROM credit_usage_daily c WHERE c.workspace_id = w.id AND c.day >= CURRENT_DATE - 30), 0)::int AS credits_used_30d,
        coalesce((SELECT sum(t.cost_micro) FROM treg_calls t WHERE t.workspace_id = w.id AND t.created_at >= now() - interval '30 days'), 0)::bigint AS treg_micro_30d,
@@ -130,6 +132,7 @@ type OpsListWorkspacesRow struct {
 	PlanRenewsAt       pgtype.Timestamptz `json:"plan_renews_at"`
 	OwnerEmail         string             `json:"owner_email"`
 	ActiveKeywords     int32              `json:"active_keywords"`
+	KeywordPlatforms   []string           `json:"keyword_platforms"`
 	LastPostAt         time.Time          `json:"last_post_at"`
 	CreditsUsed30d     int32              `json:"credits_used_30d"`
 	TregMicro30d       int64              `json:"treg_micro_30d"`
@@ -159,6 +162,7 @@ func (q *Queries) OpsListWorkspaces(ctx context.Context) ([]OpsListWorkspacesRow
 			&i.PlanRenewsAt,
 			&i.OwnerEmail,
 			&i.ActiveKeywords,
+			&i.KeywordPlatforms,
 			&i.LastPostAt,
 			&i.CreditsUsed30d,
 			&i.TregMicro30d,

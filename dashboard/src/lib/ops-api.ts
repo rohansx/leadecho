@@ -27,6 +27,8 @@ export interface OpsWorkspace {
   credit_balance: number;
   keyword_limit: number;
   active_keywords: number;
+  /** Platforms the active keywords search that this workspace can't: skipped on every scan. */
+  locked_platforms: string[] | null;
   paid_data: boolean;
   scanning_paused: boolean;
   manual_scan: ManualScan | null;

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -179,13 +180,29 @@ func (h *OpsHandler) Workspaces(w http.ResponseWriter, r *http.Request) {
 			"id": ws.ID, "name": ws.Name, "owner_email": ws.OwnerEmail, "created_at": ws.CreatedAt,
 			"plan": ws.Plan, "plan_source": ws.PlanSource, "credit_balance": ws.CreditBalance,
 			"keyword_limit": ws.KeywordLimit, "active_keywords": ws.ActiveKeywords,
-			"paid_data": ws.PaidData, "scanning_paused": ws.ScanningPaused, "manual_scan": manual,
+			"locked_platforms": lockedTargets(ws.Plan, ws.PaidData, ws.KeywordPlatforms),
+			"paid_data":        ws.PaidData, "scanning_paused": ws.ScanningPaused, "manual_scan": manual,
 			"dodo_subscription": ws.DodoSubscriptionID.Valid, "plan_renews_at": renews,
 			"last_post_at": ws.LastPostAt, "credits_used_30d": ws.CreditsUsed30d,
 			"treg_usd_30d": float64(ws.TregMicro30d) / 1e6, "ai_usd_30d": ws.AiUsd30d,
 		})
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"data": out})
+}
+
+// lockedTargets returns the platforms the workspace's active keywords search
+// that its plan and paid-data switch lock (sorted, nil when none): those
+// keywords are skipped on every scan.
+func lockedTargets(plan string, paidData bool, keywordPlatforms []string) []string {
+	locked := billing.LockedFor(plan, paidData)
+	var out []string
+	for _, p := range keywordPlatforms {
+		if locked[p] {
+			out = append(out, p)
+		}
+	}
+	slices.Sort(out)
+	return out
 }
 
 // Audit lists recent /ops actions.

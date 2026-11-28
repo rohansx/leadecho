@@ -84,6 +84,40 @@ func (q *Queries) GetMentionScoringProfile(ctx context.Context, arg GetMentionSc
 	return i, err
 }
 
+const hasRecentLeadByAuthor = `-- name: HasRecentLeadByAuthor :one
+SELECT EXISTS (
+    SELECT 1 FROM mentions
+    WHERE workspace_id = $1
+      AND platform = $2
+      AND lower(author_username) = lower($3::text)
+      AND relevance_score >= $4::real
+      AND created_at > now() - make_interval(days => $5::int)
+)::bool AS has_lead
+`
+
+type HasRecentLeadByAuthorParams struct {
+	WorkspaceID    string  `json:"workspace_id"`
+	Platform       string  `json:"platform"`
+	AuthorUsername string  `json:"author_username"`
+	MinScore       float32 `json:"min_score"`
+	LookbackDays   int32   `json:"lookback_days"`
+}
+
+// The author already has a post at or above min_score on this platform in
+// this workspace within the lookback window (a reworded cross-post).
+func (q *Queries) HasRecentLeadByAuthor(ctx context.Context, arg HasRecentLeadByAuthorParams) (bool, error) {
+	row := q.db.QueryRow(ctx, hasRecentLeadByAuthor,
+		arg.WorkspaceID,
+		arg.Platform,
+		arg.AuthorUsername,
+		arg.MinScore,
+		arg.LookbackDays,
+	)
+	var has_lead bool
+	err := row.Scan(&has_lead)
+	return has_lead, err
+}
+
 const listScoringExamples = `-- name: ListScoringExamples :many
 SELECT f.label, f.note, COALESCE(m.title, '')::text AS title, m.content
 FROM mention_feedback f
