@@ -16,6 +16,10 @@ func TestLowPainPointSimilarity(t *testing.T) {
 		{"embedded, close match: keep", 3, 0.62, false},
 		{"embedded, at threshold: keep", 3, 0.40, false},
 		{"embedded, far: skip", 3, 0.21, true},
+		// Real "how do I get my first customers" leads measured 0.31-0.398
+		// against short pain-point labels (dogfood audit, 2026-11-28).
+		{"first-customers ask at 0.32: keep", 3, 0.32, false},
+		{"just under the floor: skip", 3, 0.29, true},
 	}
 	for _, c := range cases {
 		if got := lowPainPointSimilarity(c.matches, c.best); got != c.want {

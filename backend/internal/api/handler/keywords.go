@@ -211,8 +211,8 @@ func (h *KeywordHandler) Create(w http.ResponseWriter, r *http.Request) {
 		body.Subreddits = []string{}
 	}
 
-	// Resolve profile_id: use the explicit value if provided, otherwise fall back
-	// to the workspace's first active monitoring profile.
+	// Resolve profile_id: use the explicit value if provided, otherwise the
+	// workspace's buyer listener (never the brand-mention one if another exists).
 	profileID := strings.TrimSpace(body.ProfileID)
 	if profileID == "" {
 		profiles, err := h.q.ListActiveMonitoringProfiles(r.Context(), wsID)
@@ -220,7 +220,7 @@ func (h *KeywordHandler) Create(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusBadRequest, "no active monitoring profile found — create one first")
 			return
 		}
-		profileID = profiles[0].ID
+		profileID = database.DefaultKeywordProfile(profiles)
 	}
 
 	if h.keywordLimitReached(w, r, wsID) {

@@ -198,7 +198,7 @@ func (m *Monitor) topUpKeywords(ctx context.Context, ws string) string {
 			continue
 		}
 		if _, err := m.q.CreateKeyword(ctx, database.CreateKeywordParams{
-			WorkspaceID: ws, ProfileID: profiles[0].ID, Term: s.Term, Platforms: s.Platforms,
+			WorkspaceID: ws, ProfileID: database.DefaultKeywordProfile(profiles), Term: s.Term, Platforms: s.Platforms,
 			IsActive: true, MatchType: "contains", NegativeTerms: []string{}, Subreddits: []string{},
 		}); err != nil {
 			m.logger.Warn().Err(err).Str("workspace_id", ws).Str("term", s.Term).Msg("keyword top-up: create")

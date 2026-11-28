@@ -152,8 +152,8 @@ func Apply(ctx context.Context, q *database.Queries, wsID string, st *Stored, ke
 		}
 	}
 	profileID := ""
-	if ps, err := q.ListActiveMonitoringProfiles(ctx, wsID); err == nil && len(ps) > 0 {
-		profileID = ps[0].ID
+	if ps, err := q.ListActiveMonitoringProfiles(ctx, wsID); err == nil {
+		profileID = database.DefaultKeywordProfile(ps)
 	}
 	room := 0
 	if profileID != "" {
