@@ -53,8 +53,17 @@ RETURNING id::text`, ws, pid, status, scoring, platformMeta, score).Scan(&id); e
 	add("unscored", "new", ``, `{}`, nil)
 	add("tooshort", "new", `{"stage":"stage0_rules"}`, `{}`, nil)
 	lead := add("lead", "new", `{"stage":"stage3_classified"}`, `{}`, f(7))
-	if _, err := pool.Exec(ctx, `INSERT INTO leads (workspace_id, mention_id, stage) VALUES ($1, $2, 'prospect')`, ws, lead); err != nil {
+	// A shown lead (a lead's score and intent) is the leads re-score's: left out here.
+	if _, err := pool.Exec(ctx, `UPDATE mentions SET intent = 'buy_signal' WHERE id = $1`, lead); err != nil {
 		t.Fatal(err)
+	}
+	// Scored down since its lead row was made: no longer shown, so neither
+	// re-score took it and its old verdict stuck. This one picks it up.
+	demoted := add("demoted", "new", `{"stage":"stage2_low_similarity"}`, `{}`, nil)
+	for _, id := range []string{lead, demoted} {
+		if _, err := pool.Exec(ctx, `INSERT INTO leads (workspace_id, mention_id, stage) VALUES ($1, $2, 'prospect')`, ws, id); err != nil {
+			t.Fatal(err)
+		}
 	}
 	candidate := add("candidate", "new", `{"stage":"stage3_classified",`+cur+`,"author_role":"non_buyer","ask":"To be told how it is graded"}`, `{}`, f(2))
 	add("lowbuyer", "new", `{"stage":"stage3_classified",`+cur+`,"author_role":"buyer","ask":"Off-topic need"}`, `{}`, f(2))
@@ -70,8 +79,8 @@ RETURNING id::text`, ws, pid, status, scoring, platformMeta, score).Scan(&id); e
 	for _, r := range got {
 		ids[r.ID] = true
 	}
-	if len(got) != 2 || !ids[old] || !ids[filtered] {
-		t.Fatalf("re-score picked %d posts %v, want the classified and the filtered post scored under older rules", len(got), ids)
+	if len(got) != 3 || !ids[old] || !ids[filtered] || !ids[demoted] || ids[lead] {
+		t.Fatalf("re-score picked %d posts %v, want the classified, the filtered and the demoted post scored under older rules, not the shown lead", len(got), ids)
 	}
 
 	asks, err := q.ListMentionAsks(ctx, ws, time.Now().Add(-time.Hour), 4.0, 50)
