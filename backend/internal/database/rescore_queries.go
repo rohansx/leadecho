@@ -13,8 +13,10 @@ type RescoreMention struct {
 // ListMentionsToRescore returns posts found since `since` that were scored
 // under rules older than `rubric`, newest first. Left alone: posts nobody
 // scored yet (the backfill takes those), company signals (hiring, prospects),
-// posts the customer already acted on (any status but "new") and posts that
-// are already leads. Hand-written (no sqlc codegen needed).
+// posts the customer already acted on (any status but "new") and posts shown
+// as leads (the leads re-score's). A post with a lead row that has since been
+// scored down is taken: neither re-score picked it up before, so a verdict
+// from a bug stuck. Hand-written (no sqlc codegen needed).
 func (q *Queries) ListMentionsToRescore(ctx context.Context, workspaceID string, since time.Time, rubric int, rulesStamp string, limit int32) ([]RescoreMention, error) {
 	rows, err := q.db.Query(ctx, `
 SELECT m.id::text, m.platform::text, COALESCE(k.term, ''), COALESCE(m.title, ''), m.url,
@@ -28,7 +30,7 @@ WHERE m.workspace_id = $1 AND m.created_at >= $2
   AND (COALESCE((m.scoring_metadata->>'rubric')::int, 0) < $3
        OR (m.scoring_metadata->>'stage' = 'stage3_classified' AND COALESCE(m.scoring_metadata->>'rules', '') <> $5))
   AND COALESCE(m.platform_metadata->>'signal', '') = ''
-  AND NOT EXISTS (SELECT 1 FROM leads l WHERE l.mention_id = m.id)
+  AND NOT (EXISTS (SELECT 1 FROM leads l WHERE l.mention_id = m.id) AND COALESCE(`+leadIntentPredicate()+`, false))
 ORDER BY m.created_at DESC
 LIMIT $4`, workspaceID, since, rubric, limit, rulesStamp)
 	if err != nil {
