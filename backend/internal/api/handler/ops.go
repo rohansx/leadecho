@@ -104,8 +104,7 @@ func ParseOpsAdmins(s string) map[string]bool {
 // RequireOps allows only allowlisted, signed-in emails.
 func (h *OpsHandler) RequireOps(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		c := middleware.ClaimsFromContext(r.Context())
-		if c == nil || !h.admins[strings.ToLower(strings.TrimSpace(c.Email))] {
+		if !h.isOps(r) {
 			writeError(w, http.StatusForbidden, "not allowed")
 			return
 		}
@@ -113,9 +112,16 @@ func (h *OpsHandler) RequireOps(next http.Handler) http.Handler {
 	})
 }
 
-// Me is a cheap check the dashboard uses to show the /ops link.
+func (h *OpsHandler) isOps(r *http.Request) bool {
+	c := middleware.ClaimsFromContext(r.Context())
+	return c != nil && h.admins[strings.ToLower(strings.TrimSpace(c.Email))]
+}
+
+// Me is a cheap check the dashboard uses to show the /ops link. It sits
+// outside RequireOps and answers false for everyone else, so it isn't a 403
+// on every page load.
 func (h *OpsHandler) Me(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, map[string]bool{"ops": true})
+	writeJSON(w, http.StatusOK, map[string]bool{"ops": h.isOps(r)})
 }
 
 // Overview: treg balance, spend today and over 30 days, global switches.

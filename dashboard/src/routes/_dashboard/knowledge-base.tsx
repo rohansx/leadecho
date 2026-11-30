@@ -8,11 +8,13 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { listDocuments, createDocument, deleteDocument } from "@/lib/api";
 import type { Document } from "@/lib/types";
-import { FileText, Plus, Trash2, X } from "lucide-react";
+import { FileText, Plus, Trash2, Upload, X } from "lucide-react";
 
 export const Route = createFileRoute("/_dashboard/knowledge-base")({
   component: KnowledgeBasePage,
 });
+
+const MAX_FILE_BYTES = 1024 * 1024;
 
 function KnowledgeBasePage() {
   const queryClient = useQueryClient();
@@ -20,6 +22,27 @@ function KnowledgeBasePage() {
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
   const [sourceUrl, setSourceUrl] = useState("");
+  const [fileError, setFileError] = useState("");
+
+  // Markdown and plain text only: the browser reads them, no parsing needed.
+  async function loadFile(file: File | undefined) {
+    if (!file) return;
+    setFileError("");
+    if (!/\.(md|markdown|txt)$/i.test(file.name)) {
+      setFileError("Only .md and .txt files for now. Paste anything else.");
+      return;
+    }
+    if (file.size > MAX_FILE_BYTES) {
+      setFileError("That file is over 1 MB. Split it into smaller documents.");
+      return;
+    }
+    try {
+      setContent(await file.text());
+      if (!title.trim()) setTitle(file.name.replace(/\.[^.]+$/, ""));
+    } catch {
+      setFileError("Couldn't read that file.");
+    }
+  }
 
   const { data: docs, isLoading } = useQuery({
     queryKey: ["documents"],
@@ -65,17 +88,42 @@ function KnowledgeBasePage() {
             <Input placeholder="Source URL (optional)" value={sourceUrl} onChange={(e) => setSourceUrl(e.target.value)} />
             <textarea
               className="px-4 py-2 w-full rounded-lg border border-border shadow-xs transition focus:outline-hidden focus:ring-3 focus:ring-ring/20 focus:border-ring font-[family-name:var(--font-sans)] bg-background text-foreground placeholder:text-muted-foreground min-h-[200px] resize-y"
-              placeholder="Paste your document content here (markdown supported)..."
+              placeholder="Paste your document here (markdown supported), or drop a .md or .txt file"
               value={content}
               onChange={(e) => setContent(e.target.value)}
+              onDragOver={(e) => {
+                if (e.dataTransfer.types.includes("Files")) e.preventDefault();
+              }}
+              onDrop={(e) => {
+                // Only files: dropped text still lands in the box as usual.
+                if (!e.dataTransfer.files.length) return;
+                e.preventDefault();
+                void loadFile(e.dataTransfer.files[0]);
+              }}
             />
-            <div className="flex justify-end gap-2">
+            {fileError && <p className="text-xs text-destructive">{fileError}</p>}
+            <div className="flex items-center justify-between gap-2">
+              <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground">
+                <Upload className="h-3.5 w-3.5" />
+                Upload a .md or .txt file
+                <input
+                  type="file"
+                  accept=".md,.markdown,.txt,text/markdown,text/plain"
+                  className="sr-only"
+                  onChange={(e) => {
+                    void loadFile(e.target.files?.[0]);
+                    e.target.value = "";
+                  }}
+                />
+              </label>
+              <div className="flex gap-2">
               <Button variant="outline" size="sm" onClick={() => setShowAdd(false)}>
                 Cancel
               </Button>
               <Button size="sm" onClick={() => addMutation.mutate()} disabled={!title.trim() || !content.trim() || addMutation.isPending}>
                 {addMutation.isPending ? "Saving..." : "Save Document"}
               </Button>
+              </div>
             </div>
           </CardContent>
         </Card>

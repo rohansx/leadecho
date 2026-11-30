@@ -388,9 +388,9 @@ func NewRouter(logger zerolog.Logger, db *pgxpool.Pool, redis *goredis.Client, c
 			}
 			ops.SetLobby(lobby.New(cfg.LobbyURL, cfg.LobbySecretKey))
 			ops.SetKeycloak(kcadmin.New(cfg.OIDCIssuer, cfg.KeycloakAdminURL, cfg.OIDCClientID, cfg.OIDCClientSecret))
+			r.Get("/ops/me", ops.Me) // answers false for non-operators
 			r.Route("/ops", func(r chi.Router) {
 				r.Use(ops.RequireOps)
-				r.Get("/me", ops.Me)
 				r.Get("/overview", ops.Overview)
 				r.Get("/workspaces", ops.Workspaces)
 				r.Get("/audit", ops.Audit)
