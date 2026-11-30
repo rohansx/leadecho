@@ -140,7 +140,7 @@ func NewRouter(logger zerolog.Logger, db *pgxpool.Pool, redis *goredis.Client, c
 			w.Write([]byte(`{"message":"pong"}`))
 		})
 
-		sessionVersions := registerAuthRoutes(r, cfg, queries, redis, credits.StartTrial, logger)
+		sessionVersions, emailAuth := registerAuthRoutes(r, cfg, queries, redis, credits.StartTrial, logger)
 
 		// Encryption key for BYOK API keys
 		encKey := crypto.DeriveKey(cfg.EncryptionKeyOrDefault())
@@ -151,6 +151,15 @@ func NewRouter(logger zerolog.Logger, db *pgxpool.Pool, redis *goredis.Client, c
 		// Protected API routes
 		r.Group(func(r chi.Router) {
 			r.Use(middleware.Auth(cfg.JWTSecret, sessionVersions))
+			r.Use(middleware.ViewerReadOnly)
+
+			// Team: members, invites, roles (changes are admin-only in the handler)
+			team := handler.NewTeamHandler(queries, emailAuth, credits, logger)
+			r.Get("/team", team.Get)
+			r.Post("/team/invites", team.Invite)
+			r.Delete("/team/invites/{id}", team.RevokeInvite)
+			r.Patch("/team/members/{id}", team.SetRole)
+			r.Delete("/team/members/{id}", team.Remove)
 
 			// Mentions
 			mentions := handler.NewMentionHandler(queries, rs)

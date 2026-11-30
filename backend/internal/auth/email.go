@@ -149,6 +149,11 @@ func (h *EmailHandler) Register(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusConflict, map[string]string{"error": "email already registered"})
 		return
 	}
+	// An invited email joins through its invite link, which proves the address.
+	if invited, err := h.queries.HasLiveInvite(r.Context(), body.Email); err == nil && invited {
+		writeJSON(w, http.StatusConflict, map[string]string{"error": "you've been invited to a workspace: use the link in your invite email", "code": "invite_pending"})
+		return
+	}
 	hash, err := bcrypt.GenerateFromPassword([]byte(body.Password), bcrypt.DefaultCost)
 	if err != nil {
 		h.fail(w, err, "hash password")
@@ -389,7 +394,20 @@ func (h *EmailHandler) fail(w http.ResponseWriter, err error, what string) {
 }
 
 // createAccount makes a workspace + admin user. verified marks the email verified.
+// A verified email with a live team invite joins that workspace instead.
 func (h *EmailHandler) createAccount(ctx context.Context, externalID, email, name, avatar, passwordHash string, verified bool) (database.User, database.Workspace, error) {
+	if verified {
+		u, err := h.queries.JoinByInviteEmail(ctx, email, database.JoinParams{
+			ExternalID: externalID, Name: name, AvatarURL: avatar, PasswordHash: passwordHash})
+		switch {
+		case err == nil:
+			ws, err := h.queries.GetWorkspace(ctx, u.WorkspaceID)
+			h.logger.Info().Str("user_id", u.ID).Str("workspace_id", u.WorkspaceID).Msg("invited user joined")
+			return u, ws, err
+		case !errors.Is(err, pgx.ErrNoRows):
+			return database.User{}, database.Workspace{}, fmt.Errorf("join by invite: %w", err)
+		}
+	}
 	ws, err := h.queries.CreateWorkspace(ctx, database.CreateWorkspaceParams{
 		ClerkOrgID: externalID + "_org",
 		Name:       name + "'s Workspace",

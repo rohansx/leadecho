@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from "./routes/__root"
 import { Route as SetPasswordRouteImport } from "./routes/set-password"
 import { Route as PrivacyRouteImport } from "./routes/privacy"
 import { Route as OnboardingRouteImport } from "./routes/onboarding"
+import { Route as InviteRouteImport } from "./routes/invite"
 import { Route as DashboardRouteImport } from "./routes/_dashboard"
 import { Route as AuthRouteImport } from "./routes/_auth"
 import { Route as IndexRouteImport } from "./routes/index"
@@ -49,6 +50,11 @@ const PrivacyRoute = PrivacyRouteImport.update({
 const OnboardingRoute = OnboardingRouteImport.update({
   id: "/onboarding",
   path: "/onboarding",
+  getParentRoute: () => rootRouteImport,
+} as any)
+const InviteRoute = InviteRouteImport.update({
+  id: "/invite",
+  path: "/invite",
   getParentRoute: () => rootRouteImport,
 } as any)
 const DashboardRoute = DashboardRouteImport.update({
@@ -167,6 +173,7 @@ const AuthForgotPasswordRoute = AuthForgotPasswordRouteImport.update({
 
 export interface FileRoutesByFullPath {
   "/": typeof IndexRoute
+  "/invite": typeof InviteRoute
   "/onboarding": typeof OnboardingRoute
   "/privacy": typeof PrivacyRoute
   "/set-password": typeof SetPasswordRoute
@@ -193,6 +200,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   "/": typeof IndexRoute
+  "/invite": typeof InviteRoute
   "/onboarding": typeof OnboardingRoute
   "/privacy": typeof PrivacyRoute
   "/set-password": typeof SetPasswordRoute
@@ -222,6 +230,7 @@ export interface FileRoutesById {
   "/": typeof IndexRoute
   "/_auth": typeof AuthRouteWithChildren
   "/_dashboard": typeof DashboardRouteWithChildren
+  "/invite": typeof InviteRoute
   "/onboarding": typeof OnboardingRoute
   "/privacy": typeof PrivacyRoute
   "/set-password": typeof SetPasswordRoute
@@ -250,6 +259,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | "/"
+    | "/invite"
     | "/onboarding"
     | "/privacy"
     | "/set-password"
@@ -276,6 +286,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | "/"
+    | "/invite"
     | "/onboarding"
     | "/privacy"
     | "/set-password"
@@ -304,6 +315,7 @@ export interface FileRouteTypes {
     | "/"
     | "/_auth"
     | "/_dashboard"
+    | "/invite"
     | "/onboarding"
     | "/privacy"
     | "/set-password"
@@ -333,6 +345,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthRoute: typeof AuthRouteWithChildren
   DashboardRoute: typeof DashboardRouteWithChildren
+  InviteRoute: typeof InviteRoute
   OnboardingRoute: typeof OnboardingRoute
   PrivacyRoute: typeof PrivacyRoute
   SetPasswordRoute: typeof SetPasswordRoute
@@ -359,6 +372,13 @@ declare module "@tanstack/react-router" {
       path: "/onboarding"
       fullPath: "/onboarding"
       preLoaderRoute: typeof OnboardingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    "/invite": {
+      id: "/invite"
+      path: "/invite"
+      fullPath: "/invite"
+      preLoaderRoute: typeof InviteRouteImport
       parentRoute: typeof rootRouteImport
     }
     "/_dashboard": {
@@ -587,6 +607,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthRoute: AuthRouteWithChildren,
   DashboardRoute: DashboardRouteWithChildren,
+  InviteRoute: InviteRoute,
   OnboardingRoute: OnboardingRoute,
   PrivacyRoute: PrivacyRoute,
   SetPasswordRoute: SetPasswordRoute,

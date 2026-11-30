@@ -13,6 +13,8 @@ type Plan struct {
 	PriceCents     int    `json:"price_cents"`
 	MonthlyCredits int    `json:"monthly_credits"`
 	KeywordLimit   int    `json:"keyword_limit"`
+	// Seats: people in the workspace, counting pending invites.
+	Seats int `json:"seats"`
 	// PaidData: the plan includes paid data (PaidPlatforms, less LockedPlatforms).
 	PaidData bool `json:"paid_data"`
 	// LockedPlatforms are PaidPlatforms the plan still can't search, and the
@@ -24,11 +26,11 @@ type Plan struct {
 // Sonnet 5.5 plus ~$0.001 per paid search, so these keep ~60% margin at
 // full use.
 var Plans = []Plan{
-	{ID: "free", Name: "Free", PriceCents: 0, MonthlyCredits: 300, KeywordLimit: 3},
+	{ID: "free", Name: "Free", PriceCents: 0, MonthlyCredits: 300, KeywordLimit: 3, Seats: 1},
 	// Solo: free sources plus Reddit, for pre-revenue founders.
-	{ID: "solo", Name: "Solo", PriceCents: 1900, MonthlyCredits: 1500, KeywordLimit: 5, PaidData: true, LockedPlatforms: []string{"twitter", "linkedin"}},
-	{ID: "starter", Name: "Starter", PriceCents: 4900, MonthlyCredits: 5000, KeywordLimit: 15, PaidData: true},
-	{ID: "pro", Name: "Pro", PriceCents: 14900, MonthlyCredits: 20000, KeywordLimit: 50, PaidData: true},
+	{ID: "solo", Name: "Solo", PriceCents: 1900, MonthlyCredits: 1500, KeywordLimit: 5, Seats: 1, PaidData: true, LockedPlatforms: []string{"twitter", "linkedin"}},
+	{ID: "starter", Name: "Starter", PriceCents: 4900, MonthlyCredits: 5000, KeywordLimit: 15, Seats: 3, PaidData: true},
+	{ID: "pro", Name: "Pro", PriceCents: 14900, MonthlyCredits: 20000, KeywordLimit: 50, Seats: 10, PaidData: true},
 }
 
 // Top-up pack: one-time purchase, credits never expire.

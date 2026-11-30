@@ -49,3 +49,14 @@ func (m mailer) reset(ctx context.Context, to, rawToken string) error {
 		"Click below to choose a new password. The link expires in 1 hour and works once.",
 		"Reset password", m.frontendURL+"/reset-password?token="+rawToken))
 }
+
+func (m mailer) invite(ctx context.Context, to, inviter, workspace, link string) error {
+	who := "You've"
+	if inviter != "" {
+		who = html.EscapeString(inviter) + " has"
+	}
+	return m.send(ctx, to, "Join "+workspace+" on LeadEcho", emailLayout(
+		"You're invited to "+html.EscapeString(workspace),
+		who+" invited you to work on leads together in LeadEcho. The link expires in 7 days.",
+		"Accept invite", link))
+}
