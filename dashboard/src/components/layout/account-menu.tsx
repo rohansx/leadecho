@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { ChevronsUpDown, LogOut, Moon, Settings, Sun, UserRound } from "lucide-react";
+import { ChevronsUpDown, Compass, LogOut, Moon, Settings, Sun, UserRound } from "lucide-react";
+import { startTour } from "@/lib/tour";
 import { useAuth } from "@/lib/auth";
 import { useTheme } from "@/providers/theme-provider";
 import { cn } from "@/lib/utils";
@@ -55,6 +56,17 @@ export function AccountMenu({ onNavigate }: { onNavigate?: () => void }) {
           <Link to="/settings" onClick={go} className={itemClass}>
             <Settings className="h-4 w-4" /> Settings
           </Link>
+          <button
+            type="button"
+            onClick={() => {
+              go();
+              // After the menu closes, so the tour can spotlight the sidebar.
+              setTimeout(startTour, 150);
+            }}
+            className={itemClass}
+          >
+            <Compass className="h-4 w-4" /> Take the tour
+          </button>
           <button type="button" onClick={toggleTheme} className={itemClass}>
             {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             {theme === "dark" ? "Light mode" : "Dark mode"}
@@ -69,6 +81,7 @@ export function AccountMenu({ onNavigate }: { onNavigate?: () => void }) {
         type="button"
         onClick={() => setOpen((v) => !v)}
         ref={trigger}
+        data-tour="account"
         aria-expanded={open}
         aria-controls="account-menu"
         className={cn("flex w-full cursor-pointer items-center gap-2.5 rounded-md p-1.5 text-left hover:bg-accent", open && "bg-accent")}

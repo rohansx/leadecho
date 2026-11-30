@@ -131,6 +131,7 @@ export function GlobalSearch() {
       <button
         type="button"
         onClick={show}
+        data-tour="search"
         className="flex h-8 w-full max-w-sm cursor-pointer items-center gap-2 rounded-lg border border-border bg-background/60 px-2.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
         aria-label="Search"
       >

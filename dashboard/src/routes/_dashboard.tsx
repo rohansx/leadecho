@@ -5,7 +5,9 @@ import {
   useNavigate,
   useRouterState,
 } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import "driver.js/dist/driver.css";
+import { startTour, tourSeen } from "@/lib/tour";
 import { useQuery } from "@tanstack/react-query";
 import { motion } from "motion/react";
 import { FeedbackWidget } from "@/components/feedback-widget";
@@ -39,6 +41,17 @@ function DashboardLayout() {
     enabled: !!user,
     retry: false,
   });
+
+  // First visit after onboarding: the product tour opens by itself, once per
+  // browser (localStorage "tour seen" flag). A short wait lets the page draw
+  // what the tour points at.
+  const tourStarted = useRef(false);
+  useEffect(() => {
+    if (!onboarding?.completed || tourStarted.current || pathname.startsWith("/onboarding") || tourSeen()) return;
+    tourStarted.current = true;
+    const t = setTimeout(startTour, 1500);
+    return () => clearTimeout(t);
+  }, [onboarding, pathname]);
 
   useEffect(() => {
     if (onboarding && !onboarding.completed) {

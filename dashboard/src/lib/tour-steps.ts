@@ -1,0 +1,31 @@
+// The product tour: what a new user sees once, after onboarding (and again
+// from the account menu). Each step points at a [data-tour] element; a step
+// whose element is not on screen (another page, the phone layout) is left out.
+
+export interface TourStep {
+  target?: string; // the data-tour value; none = a centred card
+  title: string;
+  body: string;
+  side?: "top" | "right" | "bottom" | "left";
+}
+
+export const TOUR_STEPS: TourStep[] = [
+  {
+    title: "Welcome to LeadEcho",
+    body: "LeadEcho finds people who are already asking for what you sell, judges which ones are worth answering, and drafts a reply you approve. Here's where everything is. It takes a minute.",
+  },
+  { target: "nav-overview", side: "right", title: "Start here every day", body: "Overview shows what happened this week, who to reply to first, and what your market is asking you to build." },
+  { target: "overview-stats", side: "bottom", title: "The week in four numbers", body: "New leads and the trend, leads waiting for a reply, new asks for your product, and what competitors did. Click any number to see the list." },
+  { target: "reply-now", side: "right", title: "Reply now", body: "This week's best unanswered leads. \"Review draft\" opens the lead with a reply already written; nothing is posted until you approve it." },
+  { target: "this-week", side: "left", title: "What to build", body: "LeadEcho groups what people ask for into themes and suggests what to change, so you build what your market wants." },
+  { target: "nav-inbox", side: "right", title: "Every lead, judged", body: "Strong leads arrive with a verdict (Reply now, Check first or Skip) and a draft. Press y or n to agree or not; LeadEcho learns from it." },
+  { target: "nav-keywords", side: "right", title: "What LeadEcho searches", body: "Your keywords and the communities they run on. A weekly review drops the ones that find nothing and suggests better ones." },
+  { target: "nav-more", side: "right", title: "Demand and Competitors", body: "Under More: Demand shows what people ask for in their own words, and Competitors tracks what rivals ship." },
+  { target: "search", side: "bottom", title: "Find anything", body: "Search people, posts and pages from anywhere with Ctrl K (⌘K on a Mac)." },
+  { target: "account", side: "right", title: "That's the tour", body: "Take it again any time from this menu. Your first leads are waiting in the Inbox." },
+];
+
+/** The steps whose element is on screen; isShown checks one data-tour value. */
+export function visibleSteps(isShown: (target: string) => boolean): TourStep[] {
+  return TOUR_STEPS.filter((s) => !s.target || isShown(s.target));
+}

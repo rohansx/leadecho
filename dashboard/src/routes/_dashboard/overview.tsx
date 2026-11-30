@@ -16,9 +16,9 @@ export const Route = createFileRoute("/_dashboard/overview")({
 
 const headClass = "font-[family-name:var(--font-head)]";
 
-function Panel({ title, action, className, children }: { title: string; action?: React.ReactNode; className?: string; children: React.ReactNode }) {
+function Panel({ title, action, className, tour, children }: { title: string; action?: React.ReactNode; className?: string; tour?: string; children: React.ReactNode }) {
   return (
-    <Card className={cn("flex flex-col gap-3 p-4", className)}>
+    <Card data-tour={tour} className={cn("flex flex-col gap-3 p-4", className)}>
       <div className="flex items-baseline justify-between gap-3">
         <h3 className={cn(headClass, "text-sm font-medium")}>{title}</h3>
         {action}
@@ -172,7 +172,7 @@ function OverviewBody({ o }: { o: Overview }) {
         </Link>
       )}
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div data-tour="overview-stats" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat to="/inbox" label="New leads this week" value={h.leads_this_week} foot={<Trend o={o} />} />
         <Stat to="/inbox" label="Waiting for a reply" value={h.waiting} tone="warn" foot={h.drafts_ready > 0 ? `${h.drafts_ready} drafts ready` : "No drafts yet"} />
         <Stat to="/demand" label="New asks for your product" value={h.new_asks} foot={themes[0] ? `Most: ${themes[0].title}` : "No new asks"} />
@@ -180,7 +180,7 @@ function OverviewBody({ o }: { o: Overview }) {
       </div>
 
       <div className="grid gap-3 lg:grid-cols-3">
-        <Panel title="Reply now" action={<PanelLink to="/inbox">Inbox</PanelLink>} className="lg:col-span-2">
+        <Panel title="Reply now" tour="reply-now" action={<PanelLink to="/inbox">Inbox</PanelLink>} className="lg:col-span-2">
           {o.reply_now?.length ? (
             <ul className="-mx-2">
               {o.reply_now.map((l) => <LeadRow key={l.mention_id} l={l} />)}
@@ -190,7 +190,7 @@ function OverviewBody({ o }: { o: Overview }) {
           )}
         </Panel>
 
-        <Panel title="This week" action={<PanelLink to="/demand">Demand</PanelLink>}>
+        <Panel title="This week" tour="this-week" action={<PanelLink to="/demand">Demand</PanelLink>}>
           {thisWeek.length ? <PlanList steps={thisWeek} /> : <p className="text-sm text-muted-foreground">Suggestions appear once a few people ask for the same thing.</p>}
           {(!!o.plan.watch?.length || !!o.plan.skip?.length) && (
             <div className="space-y-2 border-t border-border pt-3">

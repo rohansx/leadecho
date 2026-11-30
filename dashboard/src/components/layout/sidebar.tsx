@@ -129,6 +129,7 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
             type="button"
             onClick={() => setMoreOpen(!showMore)}
             aria-expanded={showMore}
+            data-tour="nav-more"
             className="flex w-full cursor-pointer items-center gap-1 px-2.5 pb-1.5 text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground/80 hover:text-foreground"
           >
             More
@@ -153,6 +154,7 @@ function NavLink({ item, pathname, badge = 0 }: { item: NavItem; pathname: strin
   return (
     <Link
       to={item.to}
+      data-tour={`nav-${item.to.slice(1)}`}
       className={cn(
         "relative flex h-9 md:h-7 items-center gap-2 rounded-md px-2 text-[13px] transition-colors duration-150",
         isActive ? "font-medium text-foreground" : "text-muted-foreground hover:bg-accent hover:text-foreground",
