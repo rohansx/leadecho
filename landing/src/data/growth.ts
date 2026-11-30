@@ -16,6 +16,9 @@ export interface Competitor {
   summary: string; // neutral one-liner about what they do
   rows: Row[]; // empty = we have not verified their feature set yet
   credit: string[]; // what they do well, stated plainly
+  notice?: string; // a dated fact a visitor must see first (a shutdown), shown at the top
+  switchSteps?: string[]; // how to move over, shown on the alternatives page
+  factsFrom?: string; // where the table's facts come from; default: public site and a trial workspace
 }
 
 export interface Platform {
@@ -64,6 +67,32 @@ export const competitors: Competitor[] = [
       { feature: 'Pricing', us: 'Free tier, paid plans, or self-host free', them: '$47 / $95 / $399 credit plans' },
       { feature: 'MCP server for agents', us: 'Yes', them: 'Yes' },
       { feature: 'Self-host', us: 'MIT licensed, Docker Compose', them: 'Not offered' },
+    ],
+  },
+  {
+    slug: 'gummysearch',
+    name: 'GummySearch',
+    site: 'https://gummysearch.com',
+    summary: 'a Reddit audience research tool: find the subreddits your customers use, then browse their pain points and solution requests.',
+    notice:
+      'GummySearch stopped taking new customers on 1 Dec 2025 after it could not agree a commercial license for Reddit data, and it shuts down entirely on 1 Dec 2026, when its user data is deleted. Export your audiences and keyword lists before then.',
+    credit: [
+      'Audience research: grouping subreddits into an audience and seeing what that audience talks about.',
+      'Themes across a whole community (pain points, solution requests, advice requests), not just single posts.',
+      'A clear, friendly interface that made Reddit research approachable for non-technical founders.',
+    ],
+    rows: [
+      { feature: 'Status', us: 'Active; new accounts open', them: 'Closed to new customers since 1 Dec 2025; shuts down 1 Dec 2026' },
+      { feature: 'Platforms', us: 'Reddit, HN, X, LinkedIn, Bluesky, Dev.to, Lobsters, Indie Hackers', them: 'Reddit' },
+      { feature: 'Main job', us: 'Find people asking for a product like yours, score them, draft a reply you approve', them: 'Research what an audience talks about' },
+      { feature: 'Self-host', us: 'MIT licensed, Docker Compose', them: 'Not offered' },
+    ],
+    factsFrom: 'its public site and shutdown notice (gummysearch.com/final-chapter)',
+    switchSteps: [
+      'Before 1 December, export your GummySearch audiences and keyword tracks; the data is deleted when it shuts down.',
+      'Paste your URL into LeadEcho. It reads your site and proposes listeners and keywords on its own.',
+      'Add your old GummySearch keywords on the Keywords page. To keep an audience, list its subreddits on the keyword so only those communities are searched.',
+      'Open Demand after a few days: it groups what people ask for into themes, the closest thing to GummySearch\'s pain points and solution requests.',
     ],
   },
   {

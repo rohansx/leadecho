@@ -31,6 +31,11 @@ const related = growthPages.filter((p) => !(p.section === page.section && p.slug
           {isMonitor ? 'Platform monitoring' : page.section === 'compare' ? 'Comparison' : 'Alternative'}
         </div>
         <h1 class="section-title">{page.title}</h1>
+        {!isMonitor && comp!.notice && (
+          <p class="section-sub" role="note" style="border: 1px solid var(--border); border-radius: 12px; padding: 14px 18px; margin-bottom: 16px; text-align: left;">
+            <strong>{comp!.name} is shutting down.</strong> {comp!.notice}
+          </p>
+        )}
         <p class="section-sub">
           {isMonitor && plat!.how}
           {page.section === 'compare' && <>LeadEcho and {comp!.name} both surface social posts that signal buying intent. {comp!.name} is {comp!.summary} LeadEcho keeps going after the post: reply, posted, clicked, revenue.</>}
@@ -42,6 +47,22 @@ const related = growthPages.filter((p) => !(p.section === page.section && p.slug
         </div>
       </div>
     </section>
+
+    {page.section === 'alternatives' && comp!.switchSteps && (
+      <section class="steps">
+        <div class="container">
+          <div class="section-title">Moving from {comp!.name}</div>
+          <div class="steps-grid">
+            {comp!.switchSteps.map((s, i) => (
+              <div class="step">
+                <div class="step-num">{String(i + 1).padStart(2, '0')}</div>
+                <p>{s}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+    )}
 
     <section class="steps">
       <div class="container">
@@ -78,7 +99,7 @@ const related = growthPages.filter((p) => !(p.section === page.section && p.slug
       <section class="compare-section">
         <div class="container">
           <div class="section-title">LeadEcho vs {comp!.name}, feature by feature</div>
-          <p class="section-sub">{comp!.name} facts as of {AS_OF}, from its public site and a trial workspace. Plans change; check <a href={comp!.site} rel="nofollow noreferrer" target="_blank">{comp!.site.replace('https://', '')}</a> for current details.</p>
+          <p class="section-sub">{comp!.name} facts as of {AS_OF}, from {comp!.factsFrom ?? 'its public site and a trial workspace'}. Plans change; check <a href={comp!.site} rel="nofollow noreferrer" target="_blank">{comp!.site.replace('https://', '')}</a> for current details.</p>
           <div class="compare-wrap">
             <table class="compare">
               <thead><tr><th>Feature</th><th class="ours">LeadEcho</th><th>{comp!.name}</th></tr></thead>
