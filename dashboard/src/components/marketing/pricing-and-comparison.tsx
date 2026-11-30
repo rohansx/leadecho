@@ -36,7 +36,7 @@ const plans = [
     for: "For small revenue teams",
     price: 149,
     features: ["20,000 credits a month", "50 active keywords", "Everything in Starter", "Hiring signals: 8 companies checked a day (about 3 confirmed contacts)", "HubSpot and Attio sync", "Signed outbound webhooks"],
-    cta: "Choose Pro",
+    cta: "Try Pro free for 7 days",
   },
 ];
 
@@ -64,6 +64,7 @@ export function PricingSection() {
         <Eyebrow>Pricing</Eyebrow>
         <H2 className="mt-4">Pay for what you scan, or self-host it for free.</H2>
         <p className="mx-auto mt-5 max-w-xl text-foreground-soft">
+          Every new account gets 7 days of Pro free, no credit card. Then pick a plan or stay on Free.
           AI, data and hosting are included and paid with credits. One credit scores one post or runs one paid
           search; a reply draft is five. Top up 1,000 credits for $10, and they never expire.
         </p>
