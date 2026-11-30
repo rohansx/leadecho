@@ -185,6 +185,7 @@ func Bootstrap(ctx context.Context, logger zerolog.Logger) (*Shared, error) {
 		mon.SetHiringPlanner(llmRouter)
 		mon.SetProspectJudge(llmRouter)
 		mon.SetKeywordReviewer(llmRouter)
+		mon.SetLeadVerdicter(llmRouter) // strong leads arrive with a "worth replying?" verdict
 	}
 	if enricher.Enabled() {
 		mon.SetContactVerifier(enricher)

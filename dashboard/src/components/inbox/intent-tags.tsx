@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Check, Loader2, X } from "lucide-react";
+import { Check, Loader2, ThumbsDown, ThumbsUp, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { sendMentionFeedback } from "@/lib/api";
 import { QUERY_KEYS } from "@/lib/constants";
@@ -81,20 +81,20 @@ const VOTE_HINT: Record<Vote, { title: string; key: string }> = {
  * "Lead" / "Not a lead" on a mention; each vote becomes a few-shot example for
  * its listener. `shortcuts` shows the y / n keys, which act on the open lead.
  */
-export function VoteButtons({ mention, shortcuts = false }: { mention: Mention; shortcuts?: boolean }) {
+export function VoteButtons({ mention, shortcuts = false, compact = false }: { mention: Mention; shortcuts?: boolean; compact?: boolean }) {
   const vote = useVote(mention.id);
   const pending = vote.isPending ? vote.variables.label : null;
   const current = pending ?? lastVote(mention);
 
   const button = (label: Vote) => {
-    const Icon = label === "up" ? Check : X;
+    const Icon = compact ? (label === "up" ? ThumbsUp : ThumbsDown) : label === "up" ? Check : X;
     const active = current === label;
     const hint = VOTE_HINT[label];
     return (
       <Button
         size="sm"
-        variant="outline"
-        className={cn(active && `${voteTone(label)} border-transparent`, vote.isPending && "opacity-60 cursor-wait")}
+        variant={compact ? "ghost" : "outline"}
+        className={cn(compact && "h-7 w-7 p-0", active && `${voteTone(label)} border-transparent`, vote.isPending && "opacity-60 cursor-wait")}
         onClick={(e) => {
           e.stopPropagation();
           if (!vote.isPending) vote.mutate({ id: mention.id, label });
@@ -102,12 +102,12 @@ export function VoteButtons({ mention, shortcuts = false }: { mention: Mention; 
         // aria-disabled, not disabled: a disabled button drops keyboard focus.
         aria-disabled={vote.isPending}
         aria-pressed={active}
-        aria-label={shortcuts ? undefined : voteAriaLabel(label, mention)}
+        aria-label={compact ? `${hint.title}${shortcuts ? ` (${hint.key})` : ""}` : shortcuts ? undefined : voteAriaLabel(label, mention)}
         title={shortcuts ? `${hint.title} (${hint.key})` : hint.title}
         aria-keyshortcuts={shortcuts ? hint.key : undefined}
       >
         {pending === label ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Icon className="h-3.5 w-3.5" />}
-        {VOTE_TEXT[label]}
+        {!compact && VOTE_TEXT[label]}
       </Button>
     );
   };

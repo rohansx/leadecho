@@ -69,6 +69,7 @@ type Monitor struct {
 	contactVerifier       ContactVerifier        // optional: confirms a hiring contact before it is called a lead
 	prospectJudge         ProspectJudge          // optional: companies that fit a customer segment
 	autoDrafter           AutoDrafter            // optional: strong post leads get their reply drafted unasked
+	verdicter             LeadVerdicter          // optional: strong leads get a "worth replying?" verdict
 	credits               *billing.Credits       // billing: nil or unenforced never blocks
 	redditCommentsEnabled bool
 	// sources: workspace mute lists applied before insert (nil = none).
