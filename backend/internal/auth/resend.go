@@ -25,12 +25,19 @@ type Resend struct {
 func (r Resend) Enabled() bool { return r.APIKey != "" }
 
 func (r Resend) Send(ctx context.Context, to []string, subject, html string) error {
+	return r.SendText(ctx, to, subject, html, "")
+}
+
+// SendText is Send with a plain-text part as well ("" = HTML only).
+func (r Resend) SendText(ctx context.Context, to []string, subject, html, text string) error {
 	if !r.Enabled() {
 		return nil
 	}
-	payload, err := json.Marshal(map[string]any{
-		"from": r.From, "to": to, "subject": subject, "html": html,
-	})
+	body := map[string]any{"from": r.From, "to": to, "subject": subject, "html": html}
+	if text != "" {
+		body["text"] = text
+	}
+	payload, err := json.Marshal(body)
 	if err != nil {
 		return err
 	}

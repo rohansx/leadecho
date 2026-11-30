@@ -25,7 +25,7 @@ import (
 // teamAuth is the slice of auth.EmailHandler the team endpoints use.
 type teamAuth interface {
 	InviteLink(raw string) string
-	MailInvite(ctx context.Context, to, inviter, workspace, raw string) (bool, error)
+	MailInvite(ctx context.Context, to, inviter, workspace, role, raw string) (bool, error)
 	ForgetSession(userID string)
 }
 
@@ -185,7 +185,7 @@ func (h *TeamHandler) Invite(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	inviter, workspace := h.names(ctx, ws)
-	sent, err := h.auth.MailInvite(ctx, email, inviter, workspace, raw)
+	sent, err := h.auth.MailInvite(ctx, email, inviter, workspace, string(body.Role), raw)
 	if err != nil {
 		h.logger.Error().Err(err).Str("workspace_id", ws).Msg("send invite email")
 	}

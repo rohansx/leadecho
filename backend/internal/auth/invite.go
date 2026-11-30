@@ -36,11 +36,11 @@ func (h *EmailHandler) InviteLink(raw string) string {
 
 // MailInvite emails the invite. sent is false when email is off (self-host
 // without Resend): the admin then shares the link by hand.
-func (h *EmailHandler) MailInvite(ctx context.Context, to, inviter, workspace, raw string) (sent bool, err error) {
+func (h *EmailHandler) MailInvite(ctx context.Context, to, inviter, workspace, role, raw string) (sent bool, err error) {
 	if !h.mail.enabled() {
 		return false, nil
 	}
-	return true, h.mail.invite(ctx, to, inviter, workspace, h.InviteLink(raw))
+	return true, h.mail.invite(ctx, to, inviter, workspace, role, h.InviteLink(raw))
 }
 
 // ForgetSession drops a user's cached session version (after a role change
