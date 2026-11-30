@@ -12,6 +12,7 @@ import (
 	"golang.org/x/crypto/bcrypt"
 
 	"leadecho/internal/database"
+	"leadecho/internal/kcadmin"
 )
 
 // Team invites. An admin invites an email (handler/team.go); the invitee gets
@@ -67,7 +68,21 @@ func (h *EmailHandler) InviteInfo(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// InviteLogins creates sign-in users in the identity provider (Keycloak), so
+// an invitee who picks a password on the invite page can sign in through it
+// later. kcadmin.Client implements it.
+type InviteLogins interface {
+	CreateUser(ctx context.Context, email, name, password string, verified bool) (string, error)
+	DeleteUserRetry(ctx context.Context, id string) error
+}
+
+// SetInviteLogins makes AcceptInvite create the invitee's Keycloak login
+// (nil: a LeadEcho password, for instances without Keycloak).
+func (h *EmailHandler) SetInviteLogins(l InviteLogins) { h.inviteLogins = l }
+
 // AcceptInvite creates the invited member with a password and signs them in.
+// With Keycloak the password goes to a new, already verified Keycloak user
+// (the emailed token proves the address); otherwise it's a LeadEcho password.
 func (h *EmailHandler) AcceptInvite(w http.ResponseWriter, r *http.Request) {
 	if h.limited(w, r, "invite:ip:"+h.ip(r), ipRule) {
 		return
@@ -85,29 +100,70 @@ func (h *EmailHandler) AcceptInvite(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
 		return
 	}
-	hash, err := bcrypt.GenerateFromPassword([]byte(body.Password), bcrypt.DefaultCost)
-	if err != nil {
-		h.fail(w, err, "hash password")
-		return
-	}
-	user, err := h.queries.JoinByInviteToken(r.Context(), hashToken(body.Token), "", database.JoinParams{
-		Name: body.Name, PasswordHash: string(hash)})
+	ctx := r.Context()
+	tokenHash := hashToken(body.Token)
+	invite, err := h.queries.GetLiveInvite(ctx, tokenHash)
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "this invite is invalid or has expired"})
 		return
-	case errors.Is(err, database.ErrEmailTaken):
-		writeJSON(w, http.StatusConflict, map[string]string{"error": "this email already has a LeadEcho account: sign in instead"})
-		return
 	case err != nil:
-		h.fail(w, err, "accept invite")
+		h.fail(w, err, "load invite")
 		return
 	}
-	h.logger.Info().Str("user_id", user.ID).Str("workspace_id", user.WorkspaceID).Msg("invited user joined")
+	if _, err := h.queries.FindUserByEmail(ctx, invite.Email); err == nil {
+		writeJSON(w, http.StatusConflict, map[string]string{"error": "this email already has a LeadEcho account: sign in instead"})
+		return
+	}
+
+	join := database.JoinParams{Name: body.Name}
+	idpID, hadLogin := "", false
+	if h.inviteLogins != nil {
+		idpID, err = h.inviteLogins.CreateUser(ctx, invite.Email, body.Name, body.Password, true)
+		switch {
+		case errors.Is(err, kcadmin.ErrUserExists):
+			// They already made a login with this address (e.g. started signing
+			// up before): join, and they keep signing in with that password.
+			hadLogin = true
+		case err != nil:
+			h.logger.Error().Err(err).Msg("invite: create keycloak user")
+			writeJSON(w, http.StatusBadGateway, map[string]string{"error": "couldn't create your login right now, please try again"})
+			return
+		}
+	} else {
+		hash, err := bcrypt.GenerateFromPassword([]byte(body.Password), bcrypt.DefaultCost)
+		if err != nil {
+			h.fail(w, err, "hash password")
+			return
+		}
+		join.PasswordHash = string(hash)
+	}
+
+	user, err := h.queries.JoinByInviteToken(ctx, tokenHash, invite.Email, join)
+	if err != nil {
+		if idpID != "" {
+			// The login we just made would point at nothing: remove it.
+			if derr := h.inviteLogins.DeleteUserRetry(ctx, idpID); derr != nil {
+				h.logger.Error().Err(derr).Str("keycloak_user_id", idpID).Msg("invite: roll back keycloak user; remove it by hand")
+			}
+		}
+		switch {
+		case errors.Is(err, pgx.ErrNoRows):
+			writeJSON(w, http.StatusNotFound, map[string]string{"error": "this invite is invalid or has expired"})
+		case errors.Is(err, database.ErrEmailTaken):
+			writeJSON(w, http.StatusConflict, map[string]string{"error": "this email already has a LeadEcho account: sign in instead"})
+		default:
+			h.fail(w, err, "accept invite")
+		}
+		return
+	}
+	h.logger.Info().Str("user_id", user.ID).Str("workspace_id", user.WorkspaceID).Bool("had_login", hadLogin).Msg("invited user joined")
 	if !h.startSession(w, user, user.WorkspaceID, user.SessionVersion) {
 		return
 	}
-	writeJSON(w, http.StatusCreated, userJSON(user, user.WorkspaceID))
+	resp := userJSON(user, user.WorkspaceID)
+	resp["had_login"] = hadLogin
+	writeJSON(w, http.StatusCreated, resp)
 }
 
 const (
@@ -119,7 +175,8 @@ const (
 var inviteProviders = map[string]bool{"oidc": true, "google": true, "github": true}
 
 // StartInvite keeps the invite token in a cookie for the OAuth callback and
-// sends the invitee to the provider (?via=oidc|google|github).
+// sends the invitee to the provider (?via=oidc|google|github; with oidc,
+// &idp=google etc. jumps straight to that sign-in).
 func (h *EmailHandler) StartInvite(w http.ResponseWriter, r *http.Request) {
 	token, via := r.URL.Query().Get("token"), r.URL.Query().Get("via")
 	if token == "" || len(token) > 256 || !inviteProviders[via] {
@@ -131,8 +188,8 @@ func (h *EmailHandler) StartInvite(w http.ResponseWriter, r *http.Request) {
 		HttpOnly: true, Secure: h.secure, SameSite: http.SameSiteLaxMode,
 	})
 	next := "/api/v1/auth/" + via
-	if via == "oidc" {
-		next += "?screen=register"
+	if idp := r.URL.Query().Get("idp"); via == "oidc" && idp != "" {
+		next += "?idp=" + url.QueryEscape(idp) // the OIDC handler allows only configured IdPs
 	}
 	http.Redirect(w, r, h.frontendURL+next, http.StatusFound)
 }

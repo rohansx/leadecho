@@ -52,6 +52,8 @@ type EmailHandler struct {
 	// (billing: start the free trial; it must be safe to call twice). A
 	// failure is logged; the account still exists.
 	OnSignup func(ctx context.Context, workspaceID string) error
+	// inviteLogins: see SetInviteLogins.
+	inviteLogins InviteLogins
 }
 
 func NewEmailHandler(cfg Config, q *database.Queries, counter Counter, versions *SessionVersions, logger zerolog.Logger) *EmailHandler {

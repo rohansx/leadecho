@@ -51,6 +51,9 @@ func registerAuthRoutes(r chi.Router, cfg *config.Config, q *database.Queries, r
 	r.Post("/auth/forgot-password", email.ForgotPassword)
 	r.Post("/auth/reset-password", email.ResetPassword)
 	r.Get("/auth/invite", email.InviteInfo)
+	if kc := kcadmin.New(cfg.OIDCIssuer, cfg.KeycloakAdminURL, cfg.OIDCClientID, cfg.OIDCClientSecret); kc != nil {
+		email.SetInviteLogins(kc) // invitees pick a password that becomes their Keycloak login
+	}
 	r.Post("/auth/invite/accept", email.AcceptInvite)
 	r.Get("/auth/invite/start", email.StartInvite)
 	// Lobby claimable accounts: this GET is the waitlist's Invite URL.

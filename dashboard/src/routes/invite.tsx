@@ -1,7 +1,9 @@
-// invite: the page a team invite email links to (/invite?token=...). The
-// invitee sets a name and password here (the emailed token proves the
-// address), or signs in with SSO/Google through /auth/invite/start, which
-// carries the token through sign-in; it joins when the email matches.
+// invite: the page a team invite email links to (/invite?token=...). One
+// step, like Slack or Linear: the invited email is filled in, the invitee
+// types a name and password and is in. With Keycloak that password becomes
+// their (already verified) login for next time. Or they continue with a
+// social sign-in through /auth/invite/start, which carries the token through
+// sign-in and joins when the email matches.
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -11,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { FormError, GitHubIcon, GoogleIcon } from "@/components/auth/auth-shared";
 import { errorMessage } from "@/components/auth/errors";
-import { getAuthProviders } from "@/lib/api";
+import { getAuthProviders, type AuthProviders } from "@/lib/api";
 import { ROLE_HELP, acceptInvite, getInvite } from "@/lib/team-api";
 
 export const Route = createFileRoute("/invite")({
@@ -19,9 +21,24 @@ export const Route = createFileRoute("/invite")({
   component: InvitePage,
 });
 
-// startURL hands off to a sign-in provider with the invite token kept for the callback.
-const startURL = (token: string, via: "oidc" | "google" | "github") =>
-  `/api/v1/auth/invite/start?token=${encodeURIComponent(token)}&via=${via}`;
+type Social = { key: string; label: string; icon?: React.ReactNode; href: (token: string) => string };
+
+const start = (token: string, via: string, idp?: string) =>
+  `/api/v1/auth/invite/start?token=${encodeURIComponent(token)}&via=${via}${idp ? `&idp=${idp}` : ""}`;
+
+// The one-click sign-ins this instance offers: Keycloak's brokered IdPs, or
+// the built-in Google/GitHub providers on instances without Keycloak.
+function socials(p: AuthProviders | undefined): Social[] {
+  if (!p) return [];
+  const icons: Record<string, React.ReactNode> = { google: <GoogleIcon />, github: <GitHubIcon /> };
+  const label = (k: string) => (k === "github" ? "GitHub" : k === "linkedin" ? "LinkedIn" : k[0].toUpperCase() + k.slice(1));
+  if (p.oidc) {
+    return (p.oidc_idps ?? []).map((k) => ({ key: k, label: label(k), icon: icons[k], href: (t) => start(t, "oidc", k) }));
+  }
+  return (["google", "github"] as const)
+    .filter((k) => p[k])
+    .map((k) => ({ key: k, label: label(k), icon: icons[k], href: (t) => start(t, k) }));
+}
 
 function InvitePage() {
   const { token } = Route.useSearch();
@@ -38,7 +55,7 @@ function InvitePage() {
     setSaving(true);
     try {
       await acceptInvite(token, name, password);
-      window.location.assign("/inbox"); // full load so the session is picked up
+      window.location.assign("/inbox"); // full load so the new session is picked up
     } catch (err: unknown) {
       setError(errorMessage(err));
       setSaving(false);
@@ -46,6 +63,7 @@ function InvitePage() {
   };
 
   const inv = invite.data;
+  const social = socials(providers.data);
   return (
     <div className="flex min-h-screen items-center justify-center bg-background p-4">
       <div className="w-full max-w-md">
@@ -69,56 +87,51 @@ function InvitePage() {
               <CardHeader>
                 <CardTitle>Join {inv.workspace_name}</CardTitle>
                 <CardDescription>
-                  {inv.invited_by ? `${inv.invited_by} invited you` : "You're invited"} as {inv.role} ({ROLE_HELP[inv.role].toLowerCase()}).
-                  You'll sign in as {inv.email}.
+                  {inv.invited_by ? `${inv.invited_by} invited you` : "You're invited"} as {inv.role}:{" "}
+                  {ROLE_HELP[inv.role].toLowerCase()}.
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
-                {providers.data?.oidc ? (
-                  <Button asChild className="w-full" size="lg">
-                    <a href={startURL(token, "oidc")}>Continue as {inv.email}</a>
+                <form onSubmit={submit} className="space-y-3">
+                  <Input value={inv.email} readOnly disabled aria-label="Email" />
+                  <Input placeholder="Your name" value={name} onChange={(e) => setName(e.target.value)} required autoComplete="name" autoFocus />
+                  <Input
+                    type="password"
+                    placeholder="Choose a password (min 8 characters)"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    required
+                    minLength={8}
+                    maxLength={72}
+                    autoComplete="new-password"
+                  />
+                  <FormError message={error} />
+                  <Button type="submit" className="w-full" size="lg" disabled={saving}>
+                    {saving ? "Joining…" : `Join ${inv.workspace_name}`}
                   </Button>
-                ) : (
+                </form>
+                {social.length > 0 && (
                   <>
-                    <form onSubmit={submit} className="space-y-3">
-                      <Input placeholder="Your name" value={name} onChange={(e) => setName(e.target.value)} required autoComplete="name" />
-                      <Input
-                        type="password"
-                        placeholder="Password (min 8 characters)"
-                        value={password}
-                        onChange={(e) => setPassword(e.target.value)}
-                        required
-                        minLength={8}
-                        maxLength={72}
-                        autoComplete="new-password"
-                      />
-                      <FormError message={error} />
-                      <Button type="submit" className="w-full" size="lg" disabled={saving}>
-                        {saving ? "Joining…" : "Join workspace"}
-                      </Button>
-                    </form>
-                    {providers.data?.google && (
-                      <Button asChild className="w-full" size="lg" variant="outline">
-                        <a href={startURL(token, "google")}>
-                          <GoogleIcon />
-                          Continue with Google
-                        </a>
-                      </Button>
-                    )}
-                    {providers.data?.github && (
-                      <Button asChild className="w-full" size="lg" variant="outline">
-                        <a href={startURL(token, "github")}>
-                          <GitHubIcon />
-                          Continue with GitHub
-                        </a>
-                      </Button>
-                    )}
+                    <div className="relative">
+                      <div className="absolute inset-0 flex items-center">
+                        <span className="w-full border-t border-border" />
+                      </div>
+                      <div className="relative flex justify-center text-xs">
+                        <span className="bg-card px-2 text-muted-foreground">or join with</span>
+                      </div>
+                    </div>
+                    <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${Math.min(social.length, 3)}, minmax(0, 1fr))` }}>
+                      {social.map((s) => (
+                        <Button key={s.key} asChild variant="outline" size="lg">
+                          <a href={s.href(token)}>
+                            {s.icon}
+                            {s.label}
+                          </a>
+                        </Button>
+                      ))}
+                    </div>
+                    <p className="text-center text-xs text-muted-foreground">Use your {inv.email} account there.</p>
                   </>
-                )}
-                {providers.data?.oidc && (
-                  <p className="text-xs text-muted-foreground">
-                    Use {inv.email} when you sign up or sign in with Google. A different address gets its own workspace instead.
-                  </p>
                 )}
               </CardContent>
             </>
