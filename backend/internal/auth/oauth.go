@@ -212,6 +212,10 @@ func (h *OAuthHandler) Callback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	invite := h.core.takeInviteCookie(w, r)
+	if invite != nil {
+		ctx = withInvite(ctx, invite)
+	}
 	user, wsID, created, err := h.signIn(ctx, id)
 	if errors.Is(err, errAccountExists) {
 		fail("account_exists")
@@ -234,8 +238,8 @@ func (h *OAuthHandler) Callback(w http.ResponseWriter, r *http.Request) {
 		go h.core.mail.welcome(context.Background(), user.Name, user.Email)
 	}
 	next := "/inbox"
-	if created {
-		next = "/onboarding"
+	if created && (invite == nil || !invite.joined) {
+		next = "/onboarding" // a new workspace; an invitee joins one that's set up
 	}
 	http.Redirect(w, r, h.core.frontendURL+next, http.StatusFound)
 }

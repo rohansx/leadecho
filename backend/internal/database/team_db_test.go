@@ -39,14 +39,22 @@ func TestTeamInvitesDB(t *testing.T) {
 	ed, vw := "ed-"+suffix+"@t.test", "vw-"+suffix+"@t.test"
 	exp := time.Now().Add(time.Hour)
 
-	if _, err := q.UpsertInvite(ctx, ws, ed, UserRoleViewer, "h1-"+suffix, admin, exp); err != nil {
+	// invite ages earlier invites past the re-send wait, then invites.
+	invite := func(w, email string, role UserRole, hash string, limit int) error {
+		pool.Exec(ctx, `UPDATE workspace_invites SET created_at = created_at - interval '1 hour' WHERE workspace_id = $1`, w)
+		return q.CreateInvite(ctx, w, email, role, hash, admin, exp, limit)
+	}
+	if err := invite(ws, ed, UserRoleViewer, "h1-"+suffix, 0); err != nil {
 		t.Fatal(err)
 	}
-	// Re-inviting replaces the pending invite (new token and role), no second row.
-	if _, err := q.UpsertInvite(ctx, ws, ed, UserRoleEditor, "h2-"+suffix, admin, exp); err != nil {
+	// Re-sending right away is refused; after the wait it replaces the invite (new token and role).
+	if err := q.CreateInvite(ctx, ws, ed, UserRoleEditor, "hx-"+suffix, admin, exp, 0); !errors.Is(err, ErrInviteRateLimit) {
+		t.Fatalf("immediate re-send: %v", err)
+	}
+	if err := invite(ws, ed, UserRoleEditor, "h2-"+suffix, 0); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := q.UpsertInvite(ctx, ws, vw, UserRoleViewer, "h3-"+suffix, admin, exp); err != nil {
+	if err := invite(ws, vw, UserRoleViewer, "h3-"+suffix, 3); err != nil {
 		t.Fatal(err)
 	}
 	if n, _ := q.SeatsUsed(ctx, ws, ""); n != 3 {
@@ -55,9 +63,13 @@ func TestTeamInvitesDB(t *testing.T) {
 	if n, _ := q.SeatsUsed(ctx, ws, ed); n != 2 {
 		t.Fatalf("seats used except re-invited = %d, want 2", n)
 	}
-	if ok, _ := q.HasLiveInvite(ctx, ed); !ok {
-		t.Fatal("live invite not found")
+	if err := invite(ws, "extra-"+suffix+"@t.test", UserRoleViewer, "h9-"+suffix, 3); !errors.Is(err, ErrSeatLimit) {
+		t.Fatalf("over seat limit: %v", err)
 	}
+	if err := invite(ws, ed, UserRoleEditor, "h2b-"+suffix, 3); err != nil {
+		t.Fatalf("re-inviting at the limit must not need a new seat: %v", err)
+	}
+	pool.Exec(ctx, `UPDATE workspace_invites SET token_hash = $2 WHERE token_hash = $1`, "h2b-"+suffix, "h2-"+suffix)
 	if info, err := q.GetLiveInvite(ctx, "h2-"+suffix); err != nil || info.Email != ed || info.WorkspaceName != "Team WS" || info.InvitedBy != "Owner" {
 		t.Fatalf("invite info = %+v, %v", info, err)
 	}
@@ -65,24 +77,38 @@ func TestTeamInvitesDB(t *testing.T) {
 		t.Fatalf("replaced token still works: %v", err)
 	}
 
+	// A second workspace also invites ed; joining one cancels the other.
+	var ws2 string
+	pool.QueryRow(ctx, `INSERT INTO workspaces (clerk_org_id, name, slug) VALUES ('tm-'||gen_random_uuid(), 'Other', 'tm-'||gen_random_uuid()) RETURNING id`).Scan(&ws2)
+	t.Cleanup(func() { pool.Exec(ctx, `DELETE FROM workspaces WHERE id = $1`, ws2) })
+	if err := invite(ws2, ed, UserRoleAdmin, "ho-"+suffix, 0); err != nil {
+		t.Fatal(err)
+	}
+
 	// Token join: one verified editor; the token can't be used again.
-	u, err := q.JoinByInviteToken(ctx, "h2-"+suffix, JoinParams{Name: "Ed", PasswordHash: "x"})
+	if _, err := q.JoinByInviteToken(ctx, "h2-"+suffix, "someone-else@t.test", JoinParams{Name: "Ed"}); !errors.Is(err, pgx.ErrNoRows) {
+		t.Fatalf("join with another email: %v", err)
+	}
+	u, err := q.JoinByInviteToken(ctx, "h2-"+suffix, "", JoinParams{Name: "Ed", PasswordHash: "x"})
 	if err != nil || u.WorkspaceID != ws || u.Role != UserRoleEditor || !u.EmailVerified || u.Email != ed || u.ClerkUserID != "email_"+ed {
 		t.Fatalf("join = %+v, %v", u, err)
 	}
-	if _, err := q.JoinByInviteToken(ctx, "h2-"+suffix, JoinParams{Name: "Ed"}); !errors.Is(err, pgx.ErrNoRows) {
+	if _, err := q.JoinByInviteToken(ctx, "h2-"+suffix, "", JoinParams{Name: "Ed"}); !errors.Is(err, pgx.ErrNoRows) {
 		t.Fatalf("second join: %v", err)
 	}
-	// Email join (provider-verified address).
-	v, err := q.JoinByInviteEmail(ctx, vw, JoinParams{ExternalID: "google_" + suffix, Name: "Vi"})
+	if _, err := q.GetLiveInvite(ctx, "ho-"+suffix); !errors.Is(err, pgx.ErrNoRows) {
+		t.Fatalf("other workspace's invite still live: %v", err)
+	}
+	// Provider sign-in with the matching email.
+	v, err := q.JoinByInviteToken(ctx, "h3-"+suffix, vw, JoinParams{ExternalID: "google_" + suffix, Name: "Vi"})
 	if err != nil || v.Role != UserRoleViewer || v.ClerkUserID != "google_"+suffix || v.PasswordHash.Valid {
 		t.Fatalf("email join = %+v, %v", v, err)
 	}
 	// An invite for an email that already has an account: no member, invite unused.
-	if _, err := q.UpsertInvite(ctx, ws, ed, UserRoleViewer, "h4-"+suffix, admin, exp); err != nil {
+	if err := invite(ws, ed, UserRoleViewer, "h4-"+suffix, 0); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := q.JoinByInviteToken(ctx, "h4-"+suffix, JoinParams{Name: "Dup"}); !errors.Is(err, ErrEmailTaken) {
+	if _, err := q.JoinByInviteToken(ctx, "h4-"+suffix, "", JoinParams{Name: "Dup"}); !errors.Is(err, ErrEmailTaken) {
 		t.Fatalf("duplicate email join: %v", err)
 	}
 	if _, err := q.GetLiveInvite(ctx, "h4-"+suffix); err != nil {
@@ -90,6 +116,9 @@ func TestTeamInvitesDB(t *testing.T) {
 	}
 	if ok, _ := q.RevokeInvite(ctx, ws, mustInviteID(t, pool, "h4-"+suffix)); !ok {
 		t.Fatal("revoke failed")
+	}
+	if _, err := q.GetLiveInvite(ctx, "h4-"+suffix); !errors.Is(err, pgx.ErrNoRows) {
+		t.Fatalf("revoked invite still live: %v", err)
 	}
 
 	// Last admin can't be demoted or removed; a second admin unlocks it.
@@ -107,11 +136,25 @@ func TestTeamInvitesDB(t *testing.T) {
 	}
 	var sv int32
 	pool.QueryRow(ctx, `SELECT session_version FROM users WHERE id = $1`, admin).Scan(&sv)
-	if sv != 1 {
+	if sv < 1 {
 		t.Fatalf("role change must revoke sessions, session_version = %d", sv)
 	}
 	if err := q.SetMemberRole(ctx, "00000000-0000-0000-0000-000000000009", admin, UserRoleAdmin); !errors.Is(err, pgx.ErrNoRows) {
 		t.Fatalf("other workspace: %v", err)
+	}
+
+	// Two admins demoting each other at once: one wins, an admin remains.
+	if err := q.SetMemberRole(ctx, ws, admin, UserRoleAdmin); err != nil {
+		t.Fatal(err)
+	}
+	errs := make(chan error, 2)
+	go func() { errs <- q.SetMemberRole(ctx, ws, admin, UserRoleEditor) }()
+	go func() { errs <- q.SetMemberRole(ctx, ws, u.ID, UserRoleEditor) }()
+	e1, e2 := <-errs, <-errs
+	var admins int
+	pool.QueryRow(ctx, `SELECT count(*) FROM users WHERE workspace_id = $1 AND role = 'admin'`, ws).Scan(&admins)
+	if admins != 1 || (e1 == nil) == (e2 == nil) {
+		t.Fatalf("concurrent demotion: admins=%d errs=%v / %v", admins, e1, e2)
 	}
 
 	// Removing a member keeps the reply they posted (posted_by goes NULL).

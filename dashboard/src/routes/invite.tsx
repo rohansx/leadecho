@@ -1,7 +1,7 @@
 // invite: the page a team invite email links to (/invite?token=...). The
 // invitee sets a name and password here (the emailed token proves the
-// address), or signs in with SSO/Google using the invited email, which joins
-// the workspace on first sign-in.
+// address), or signs in with SSO/Google through /auth/invite/start, which
+// carries the token through sign-in; it joins when the email matches.
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -9,7 +9,7 @@ import { Logo } from "@/components/marketing/logo";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { FormError, OAuthButtons } from "@/components/auth/auth-shared";
+import { FormError, GitHubIcon, GoogleIcon } from "@/components/auth/auth-shared";
 import { errorMessage } from "@/components/auth/errors";
 import { getAuthProviders } from "@/lib/api";
 import { ROLE_HELP, acceptInvite, getInvite } from "@/lib/team-api";
@@ -18,6 +18,10 @@ export const Route = createFileRoute("/invite")({
   validateSearch: (s: Record<string, unknown>) => ({ token: typeof s.token === "string" ? s.token : "" }),
   component: InvitePage,
 });
+
+// startURL hands off to a sign-in provider with the invite token kept for the callback.
+const startURL = (token: string, via: "oidc" | "google" | "github") =>
+  `/api/v1/auth/invite/start?token=${encodeURIComponent(token)}&via=${via}`;
 
 function InvitePage() {
   const { token } = Route.useSearch();
@@ -72,7 +76,7 @@ function InvitePage() {
               <CardContent className="space-y-4">
                 {providers.data?.oidc ? (
                   <Button asChild className="w-full" size="lg">
-                    <a href="/api/v1/auth/oidc?screen=register">Continue as {inv.email}</a>
+                    <a href={startURL(token, "oidc")}>Continue as {inv.email}</a>
                   </Button>
                 ) : (
                   <>
@@ -93,12 +97,27 @@ function InvitePage() {
                         {saving ? "Joining…" : "Join workspace"}
                       </Button>
                     </form>
-                    <OAuthButtons providers={providers.data} />
+                    {providers.data?.google && (
+                      <Button asChild className="w-full" size="lg" variant="outline">
+                        <a href={startURL(token, "google")}>
+                          <GoogleIcon />
+                          Continue with Google
+                        </a>
+                      </Button>
+                    )}
+                    {providers.data?.github && (
+                      <Button asChild className="w-full" size="lg" variant="outline">
+                        <a href={startURL(token, "github")}>
+                          <GitHubIcon />
+                          Continue with GitHub
+                        </a>
+                      </Button>
+                    )}
                   </>
                 )}
                 {providers.data?.oidc && (
                   <p className="text-xs text-muted-foreground">
-                    Create your login with {inv.email} (or use Google with that address). You'll land in {inv.workspace_name}.
+                    Use {inv.email} when you sign up or sign in with Google. A different address gets its own workspace instead.
                   </p>
                 )}
               </CardContent>

@@ -19,3 +19,17 @@ func ViewerReadOnly(next http.Handler) http.Handler {
 		next.ServeHTTP(w, r)
 	})
 }
+
+// AdminOnly limits a route to workspace admins (workspace-wide settings:
+// AI keys, integrations, webhooks).
+func AdminOnly(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if c := ClaimsFromContext(r.Context()); c == nil || c.Role != "admin" {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusForbidden)
+			w.Write([]byte(`{"error":"only workspace admins can change this"}`))
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}

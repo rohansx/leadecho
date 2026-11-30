@@ -17,8 +17,10 @@ import (
 // Team invites. An admin invites an email (handler/team.go); the invitee gets
 // a link to /invite?token=..., which shows the invite (GET /auth/invite) and
 // either sets a password (POST /auth/invite/accept: the emailed token proves
-// the address) or signs in with Google/SSO, where createAccount joins a
-// provider-verified email that has a live invite.
+// the address) or signs in with Google/SSO through GET /auth/invite/start,
+// which keeps the token in a short-lived cookie so the OAuth callback can
+// join a provider-verified email that matches the invite. Nobody joins a
+// workspace without the link.
 
 // InviteTTL is how long an invite link works.
 const InviteTTL = 7 * 24 * time.Hour
@@ -88,7 +90,7 @@ func (h *EmailHandler) AcceptInvite(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, err, "hash password")
 		return
 	}
-	user, err := h.queries.JoinByInviteToken(r.Context(), hashToken(body.Token), database.JoinParams{
+	user, err := h.queries.JoinByInviteToken(r.Context(), hashToken(body.Token), "", database.JoinParams{
 		Name: body.Name, PasswordHash: string(hash)})
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
@@ -106,4 +108,59 @@ func (h *EmailHandler) AcceptInvite(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusCreated, userJSON(user, user.WorkspaceID))
+}
+
+const (
+	inviteCookie    = "le_invite"
+	inviteCookieTTL = 30 * time.Minute
+)
+
+// inviteProviders are the sign-in routes /auth/invite/start may hand off to.
+var inviteProviders = map[string]bool{"oidc": true, "google": true, "github": true}
+
+// StartInvite keeps the invite token in a cookie for the OAuth callback and
+// sends the invitee to the provider (?via=oidc|google|github).
+func (h *EmailHandler) StartInvite(w http.ResponseWriter, r *http.Request) {
+	token, via := r.URL.Query().Get("token"), r.URL.Query().Get("via")
+	if token == "" || len(token) > 256 || !inviteProviders[via] {
+		http.Redirect(w, r, h.frontendURL+"/login", http.StatusFound)
+		return
+	}
+	http.SetCookie(w, &http.Cookie{
+		Name: inviteCookie, Value: token, Path: "/api/v1/auth", MaxAge: int(inviteCookieTTL.Seconds()),
+		HttpOnly: true, Secure: h.secure, SameSite: http.SameSiteLaxMode,
+	})
+	next := "/api/v1/auth/" + via
+	if via == "oidc" {
+		next += "?screen=register"
+	}
+	http.Redirect(w, r, h.frontendURL+next, http.StatusFound)
+}
+
+// inviteCarrier passes the invite token from the OAuth callback to
+// createAccount, and back whether it was used.
+type inviteCarrier struct {
+	token  string
+	joined bool
+}
+
+type inviteKey struct{}
+
+func withInvite(ctx context.Context, c *inviteCarrier) context.Context {
+	return context.WithValue(ctx, inviteKey{}, c)
+}
+
+func inviteFrom(ctx context.Context) *inviteCarrier {
+	c, _ := ctx.Value(inviteKey{}).(*inviteCarrier)
+	return c
+}
+
+// takeInviteCookie reads and clears the invite cookie; nil when absent.
+func (h *EmailHandler) takeInviteCookie(w http.ResponseWriter, r *http.Request) *inviteCarrier {
+	c, err := r.Cookie(inviteCookie)
+	if err != nil || c.Value == "" {
+		return nil
+	}
+	http.SetCookie(w, &http.Cookie{Name: inviteCookie, Value: "", Path: "/api/v1/auth", MaxAge: -1, HttpOnly: true, Secure: h.secure})
+	return &inviteCarrier{token: c.Value}
 }

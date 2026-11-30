@@ -6,12 +6,14 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"mime"
 	"net/http"
 	"net/mail"
 	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/rs/zerolog"
 
@@ -53,6 +55,46 @@ func isAdmin(r *http.Request) bool {
 	return c != nil && c.Role == string(database.UserRoleAdmin)
 }
 
+// adminNow re-reads the caller's role, so a just-demoted admin's session
+// can't change the team (sessions are only re-checked every few seconds),
+// and writes 403 when they aren't an admin.
+func (h *TeamHandler) adminNow(w http.ResponseWriter, r *http.Request, what string) bool {
+	ctx := r.Context()
+	if isAdmin(r) {
+		role, err := h.q.MemberRole(ctx, middleware.WorkspaceID(ctx), middleware.UserID(ctx))
+		if err == nil && role == database.UserRoleAdmin {
+			return true
+		}
+	}
+	writeError(w, http.StatusForbidden, "only workspace admins can "+what)
+	return false
+}
+
+// jsonBody decodes a small JSON body. It insists on Content-Type
+// application/json: a cross-origin form can't send that without a CORS
+// preflight, so these cookie-authenticated writes can't be forged.
+func jsonBody(w http.ResponseWriter, r *http.Request, v any) bool {
+	if mt, _, err := mime.ParseMediaType(r.Header.Get("Content-Type")); err != nil || mt != "application/json" {
+		writeError(w, http.StatusUnsupportedMediaType, "Content-Type must be application/json")
+		return false
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, 4096)).Decode(v); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid JSON")
+		return false
+	}
+	return true
+}
+
+// idParam is the {id} path value when it's a UUID; otherwise it writes 404.
+func idParam(w http.ResponseWriter, r *http.Request, what string) (string, bool) {
+	id := chi.URLParam(r, "id")
+	if _, err := uuid.Parse(id); err != nil {
+		writeError(w, http.StatusNotFound, what+" not found")
+		return "", false
+	}
+	return id, true
+}
+
 func (h *TeamHandler) Get(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	ws := middleware.WorkspaceID(ctx)
@@ -85,20 +127,18 @@ func (h *TeamHandler) Get(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *TeamHandler) Invite(w http.ResponseWriter, r *http.Request) {
-	if !isAdmin(r) {
-		writeError(w, http.StatusForbidden, "only workspace admins can invite people")
+	if !h.adminNow(w, r, "invite people") {
 		return
 	}
 	var body struct {
 		Email string            `json:"email"`
 		Role  database.UserRole `json:"role"`
 	}
-	if err := json.NewDecoder(io.LimitReader(r.Body, 4096)).Decode(&body); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid JSON")
+	if !jsonBody(w, r, &body) {
 		return
 	}
 	email := strings.ToLower(strings.TrimSpace(body.Email))
-	if a, err := mail.ParseAddress(email); err != nil || a.Address != email {
+	if a, err := mail.ParseAddress(email); err != nil || a.Address != email || len(email) > 254 {
 		writeError(w, http.StatusBadRequest, "enter a valid email address")
 		return
 	}
@@ -122,26 +162,25 @@ func (h *TeamHandler) Invite(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, err, "seat limit")
 		return
 	}
-	if limit > 0 {
-		used, err := h.q.SeatsUsed(ctx, ws, email)
-		if err != nil {
-			h.fail(w, err, "seats used")
-			return
-		}
-		if used >= limit {
-			writeJSON(w, http.StatusPaymentRequired, map[string]string{
-				"error": fmt.Sprintf("your plan includes %d %s; upgrade to add more people", limit, plural(limit, "seat", "seats")),
-				"code":  "seat_limit",
-			})
-			return
-		}
-	}
 	raw, hash, err := auth.NewInviteToken()
 	if err != nil {
 		h.fail(w, err, "invite token")
 		return
 	}
-	if _, err := h.q.UpsertInvite(ctx, ws, email, body.Role, hash, middleware.UserID(ctx), time.Now().Add(auth.InviteTTL)); err != nil {
+	err = h.q.CreateInvite(ctx, ws, email, body.Role, hash, middleware.UserID(ctx), time.Now().Add(auth.InviteTTL), limit)
+	switch {
+	case errors.Is(err, database.ErrSeatLimit):
+		writeJSON(w, http.StatusPaymentRequired, map[string]string{
+			"error": fmt.Sprintf("your plan includes %d %s; upgrade to add more people", limit, plural(limit, "seat", "seats")),
+			"code":  "seat_limit",
+		})
+		return
+	case errors.Is(err, database.ErrInviteRateLimit):
+		writeError(w, http.StatusTooManyRequests, fmt.Sprintf(
+			"too many invites: up to %d a day, and wait %d minutes before re-sending to the same person",
+			database.InvitesPerDay, int(database.InviteResendWindow.Minutes())))
+		return
+	case err != nil:
 		h.fail(w, err, "create invite")
 		return
 	}
@@ -170,11 +209,14 @@ func (h *TeamHandler) names(ctx context.Context, ws string) (inviter, workspace 
 }
 
 func (h *TeamHandler) RevokeInvite(w http.ResponseWriter, r *http.Request) {
-	if !isAdmin(r) {
-		writeError(w, http.StatusForbidden, "only workspace admins can cancel invites")
+	if !h.adminNow(w, r, "cancel invites") {
 		return
 	}
-	ok, err := h.q.RevokeInvite(r.Context(), middleware.WorkspaceID(r.Context()), chi.URLParam(r, "id"))
+	id, ok := idParam(w, r, "invite")
+	if !ok {
+		return
+	}
+	ok, err := h.q.RevokeInvite(r.Context(), middleware.WorkspaceID(r.Context()), id)
 	if err != nil {
 		h.fail(w, err, "revoke invite")
 		return
@@ -187,18 +229,23 @@ func (h *TeamHandler) RevokeInvite(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *TeamHandler) SetRole(w http.ResponseWriter, r *http.Request) {
-	if !isAdmin(r) {
-		writeError(w, http.StatusForbidden, "only workspace admins can change roles")
+	if !h.adminNow(w, r, "change roles") {
+		return
+	}
+	id, ok := idParam(w, r, "member")
+	if !ok {
 		return
 	}
 	var body struct {
 		Role database.UserRole `json:"role"`
 	}
-	if err := json.NewDecoder(io.LimitReader(r.Body, 4096)).Decode(&body); err != nil || !teamRoles[body.Role] {
+	if !jsonBody(w, r, &body) {
+		return
+	}
+	if !teamRoles[body.Role] {
 		writeError(w, http.StatusBadRequest, `role must be "admin", "editor" or "viewer"`)
 		return
 	}
-	id := chi.URLParam(r, "id")
 	err := h.q.SetMemberRole(r.Context(), middleware.WorkspaceID(r.Context()), id, body.Role)
 	if h.memberErr(w, err, "set role") {
 		return
@@ -208,11 +255,13 @@ func (h *TeamHandler) SetRole(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *TeamHandler) Remove(w http.ResponseWriter, r *http.Request) {
-	if !isAdmin(r) {
-		writeError(w, http.StatusForbidden, "only workspace admins can remove people")
+	if !h.adminNow(w, r, "remove people") {
 		return
 	}
-	id := chi.URLParam(r, "id")
+	id, ok := idParam(w, r, "member")
+	if !ok {
+		return
+	}
 	if id == middleware.UserID(r.Context()) {
 		writeError(w, http.StatusBadRequest, "you can't remove yourself")
 		return

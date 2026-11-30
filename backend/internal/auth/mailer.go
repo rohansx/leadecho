@@ -55,6 +55,9 @@ func (m mailer) invite(ctx context.Context, to, inviter, workspace, link string)
 	if inviter != "" {
 		who = html.EscapeString(inviter) + " has"
 	}
+	if r := []rune(workspace); len(r) > 60 {
+		workspace = string(r[:60]) + "…"
+	}
 	return m.send(ctx, to, "Join "+workspace+" on LeadEcho", emailLayout(
 		"You're invited to "+html.EscapeString(workspace),
 		who+" invited you to work on leads together in LeadEcho. The link expires in 7 days.",
