@@ -1,7 +1,7 @@
 // demand: what people in the customer's market are asking for, grouped into
 // themes, with who asked and a follow-up once a theme ships.
 import { createFileRoute, Link, useRouterState } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, ChevronDown, ChevronRight, ExternalLink, Loader2, RefreshCw, Rocket } from "lucide-react";
 import { Text } from "@/components/ui/text";
@@ -204,6 +204,15 @@ const kindLabel: Record<DemandImprovement["kind"], string> = {
   onboarding: "Onboarding",
 };
 
+function ImprovementRow({ label, tone, children }: { label: string; tone: string; children: ReactNode }) {
+  return (
+    <>
+      <dt className={cn("pt-0.5 text-[11px] font-semibold uppercase tracking-wide", tone)}>{label}</dt>
+      <dd className="min-w-0">{children}</dd>
+    </>
+  );
+}
+
 function ImprovementCard({ item, rank, themeTitles }: { item: DemandImprovement; rank: number; themeTitles: Map<string, string> }) {
   const from = item.themes.map((id) => themeTitles.get(id)).filter(Boolean);
   return (
@@ -214,12 +223,31 @@ function ImprovementCard({ item, rank, themeTitles }: { item: DemandImprovement;
         </h3>
         <span className={cn("shrink-0 rounded-full border px-2.5 py-1 text-xs font-medium", toneClass.muted)}>{kindLabel[item.kind] ?? item.kind}</span>
       </div>
-      <p className="mt-2 text-sm text-foreground">{item.change}</p>
-      {item.why && <p className="mt-1 text-sm text-foreground-soft">{item.why}</p>}
-      <p className="mt-1 text-xs text-muted-foreground">
-        {item.for_whom && <>For {item.for_whom}. </>}
-        {from.length > 0 && <>From: {from.join(", ")}.</>}
-      </p>
+      {/* Labelled rows so a card can be scanned: what to do, why, for whom. */}
+      <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 text-sm">
+        <ImprovementRow label="Do" tone="text-primary-ink">
+          <span className="font-medium text-foreground">{item.change}</span>
+        </ImprovementRow>
+        {item.why && (
+          <ImprovementRow label="Why" tone="text-amber-700 dark:text-amber-300">
+            <span className="text-foreground-soft">{item.why}</span>
+          </ImprovementRow>
+        )}
+        {item.for_whom && (
+          <ImprovementRow label="For" tone="text-sky-700 dark:text-sky-300">
+            <span className="text-foreground-soft">{item.for_whom}</span>
+          </ImprovementRow>
+        )}
+        {from.length > 0 && (
+          <ImprovementRow label="From" tone="text-muted-foreground">
+            <span className="flex flex-wrap gap-1.5">
+              {from.map((t) => (
+                <span key={t} className={cn("rounded-full border px-2 py-0.5 text-xs", toneClass.muted)}>{t}</span>
+              ))}
+            </span>
+          </ImprovementRow>
+        )}
+      </dl>
       <ul className="mt-3 space-y-2">
         {item.evidence.map((e) => (
           <li key={e.mention_id} className="border-l-2 border-border pl-3 text-sm">
