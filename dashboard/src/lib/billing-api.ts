@@ -18,6 +18,11 @@ export interface Plan {
 
 export interface BillingState {
   plan: PlanId;
+  /** How the plan was given: "trial" is the free trial (plan_renews_at is when it ends). */
+  plan_source: "free" | "dodo" | "comp" | "trial";
+  trial_days: number;
+  /** Credits a trial starts with (its allowance, instead of the plan's month). */
+  trial_credits: number;
   credit_balance: number;
   keyword_limit: number;
   keywords_used: number;
@@ -49,6 +54,18 @@ export async function setProspectDaily(on: boolean): Promise<void> {
 export const PAID_PLATFORMS: readonly (readonly [string, string])[] = [["twitter", "X"], ["reddit", "Reddit"], ["linkedin", "LinkedIn"]];
 
 export const BILLING_QUERY = ["billing"];
+
+/** The allowance the balance is measured against: the trial's, or the plan's month. */
+export function creditAllowance(b: BillingState): number {
+  if (b.plan_source === "trial") return b.trial_credits;
+  return b.plans.find((p) => p.id === b.plan)?.monthly_credits ?? 0;
+}
+
+/** Whole days left in the free trial (rounded up), or null when not on one. */
+export function trialDaysLeft(b: Pick<BillingState, "plan_source" | "plan_renews_at">, now = Date.now()): number | null {
+  if (b.plan_source !== "trial" || !b.plan_renews_at) return null;
+  return Math.max(0, Math.ceil((new Date(b.plan_renews_at).getTime() - now) / 86_400_000));
+}
 
 export function getBilling(): Promise<BillingState> {
   return request<BillingState>("/billing");

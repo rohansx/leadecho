@@ -168,6 +168,13 @@ func (m *Monitor) tick(ctx context.Context) {
 	if _, err := m.credits.RefreshFree(ctx); err != nil { // billing: free plan monthly top-up
 		m.logger.Warn().Err(err).Msg("billing: free credit refresh failed")
 	}
+	if ended, err := m.credits.ExpireTrials(ctx); err != nil {
+		m.logger.Warn().Err(err).Msg("billing: trial expiry failed")
+	} else {
+		for _, e := range ended {
+			m.logger.Info().Str("workspace_id", e.WorkspaceID).Int64("keywords_paused", e.KeywordsDeactivated).Msg("billing: trial ended, back on Free")
+		}
+	}
 	m.pollTrackedProfiles(ctx) // enrich: tracked LinkedIn/X profiles
 
 	// Fetch all active keywords across every workspace

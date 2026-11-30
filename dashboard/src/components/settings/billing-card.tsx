@@ -14,6 +14,8 @@ import {
   USAGE_LABELS,
   getBilling,
   openBillingPortal,
+  trialDaysLeft,
+  creditAllowance,
   setProspectDaily,
   startCheckout,
   type BillingState,
@@ -32,6 +34,8 @@ function sourcesLine(plan: Plan): string {
 interface PlanTileProps {
   plan: Plan;
   current: boolean;
+  /** On this plan as the free trial: still buyable. */
+  trial: boolean;
   canBuy: boolean;
   busy: boolean;
   /** This plan includes daily prospecting. */
@@ -39,7 +43,7 @@ interface PlanTileProps {
   onChoose: () => void;
 }
 
-function PlanTile({ plan, current, canBuy, busy, prospecting, onChoose }: PlanTileProps) {
+function PlanTile({ plan, current, trial, canBuy, busy, prospecting, onChoose }: PlanTileProps) {
   return (
     <div className={cn("flex flex-col gap-2 rounded-lg border p-4", current ? "border-foreground bg-accent" : "border-border")}>
       <div className="flex items-baseline justify-between">
@@ -55,7 +59,8 @@ function PlanTile({ plan, current, canBuy, busy, prospecting, onChoose }: PlanTi
         <li>{sourcesLine(plan)}</li>
         {prospecting && <li>Daily prospecting: buyers with confirmed emails</li>}
       </ul>
-      {current ? (
+      {trial && <Badge variant="outline" size="sm" className="w-fit">On trial</Badge>}
+      {current && !trial ? (
         <Badge variant="outline" size="sm" className="mt-auto w-fit"><Check className="h-3 w-3" /> Current plan</Badge>
       ) : plan.price_cents > 0 && canBuy ? (
         <Button size="sm" variant="outline" className="mt-auto" disabled={busy} onClick={onChoose}>
@@ -141,7 +146,8 @@ export function BillingCard() {
   }, [data]);
 
   const plan = data?.plans.find((p) => p.id === data.plan);
-  const state = data && plan ? creditState(data.credit_balance, plan.monthly_credits, data.enforced) : "ok";
+  const state = data && plan ? creditState(data.credit_balance, creditAllowance(data), data.enforced) : "ok";
+  const daysLeft = data ? trialDaysLeft(data) : null;
   const busyItem = checkout.isPending ? checkout.variables : undefined;
 
   return (
@@ -174,8 +180,12 @@ export function BillingCard() {
               </div>
               <div className="rounded-lg border border-border p-3">
                 <Text as="p" className="text-xs text-muted-foreground">Plan</Text>
-                <Text as="p" className="text-2xl font-semibold">{plan?.name ?? data.plan}</Text>
-                {data.plan_renews_at && (
+                <Text as="p" className="text-2xl font-semibold">{plan?.name ?? data.plan}{daysLeft !== null && " trial"}</Text>
+                {daysLeft !== null && data.plan_renews_at ? (
+                  <Text as="p" className="text-xs text-muted-foreground">
+                    Ends {new Date(data.plan_renews_at).toLocaleDateString()} ({daysLeft} day{daysLeft === 1 ? "" : "s"} left). No card needed; choose a plan to keep it.
+                  </Text>
+                ) : data.plan_renews_at && (
                   <Text as="p" className="text-xs text-muted-foreground">Renews {new Date(data.plan_renews_at).toLocaleDateString()}</Text>
                 )}
               </div>
@@ -196,6 +206,7 @@ export function BillingCard() {
                     key={p.id}
                     plan={p}
                     current={p.id === data.plan}
+                    trial={daysLeft !== null && p.id === data.plan}
                     canBuy={(data.checkout_items ?? []).includes(p.id as CheckoutItem)}
                     busy={busyItem === p.id}
                     prospecting={p.id === data.prospect_daily_plan}

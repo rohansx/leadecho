@@ -42,7 +42,7 @@ const related = growthPages.filter((p) => !(p.section === page.section && p.slug
           {page.section === 'alternatives' && <>Looking for a {comp!.name} alternative? LeadEcho finds the same buying-intent conversations and then tracks what your reply earned, from posted to clicked to revenue.</>}
         </p>
         <div class="hero-ctas">
-          <a class="btn btn-primary btn-lg" href="/app/register">Start for free</a>
+          <a class="btn btn-primary btn-lg" href="/app/register">Try Pro free for 7 days</a>
           <a class="btn btn-outline btn-lg" href="/tools/keyword-tester">Test your keywords</a>
         </div>
       </div>
@@ -145,7 +145,7 @@ const related = growthPages.filter((p) => !(p.section === page.section && p.slug
         <div class="cta-box">
           <h2>See your first scored lead in minutes</h2>
           <p>Paste your URL. LeadEcho builds the listeners, finds the threads and drafts the reply.</p>
-          <a class="btn btn-primary btn-lg" href="/app/register">Start for free</a>
+          <a class="btn btn-primary btn-lg" href="/app/register">Try Pro free for 7 days</a>
         </div>
         <nav aria-label="Related pages" style="margin-top: 40px; display: flex; flex-wrap: wrap; gap: 8px 20px; justify-content: center;">
           {related.map((p) => (<a href={`/${p.section}/${p.slug}`}>{p.label}</a>))}

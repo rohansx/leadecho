@@ -140,7 +140,7 @@ func NewRouter(logger zerolog.Logger, db *pgxpool.Pool, redis *goredis.Client, c
 			w.Write([]byte(`{"message":"pong"}`))
 		})
 
-		sessionVersions := registerAuthRoutes(r, cfg, queries, redis, logger)
+		sessionVersions := registerAuthRoutes(r, cfg, queries, redis, credits.StartTrial, logger)
 
 		// Encryption key for BYOK API keys
 		encKey := crypto.DeriveKey(cfg.EncryptionKeyOrDefault())
