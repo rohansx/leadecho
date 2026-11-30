@@ -115,6 +115,9 @@ func (s *PublicSources) SearchHackerNews(ctx context.Context, term string, since
 }
 
 func hnHitPost(hit hnHit) (Post, bool) {
+	if isHNLaunch(hit.Title) {
+		return Post{}, false
+	}
 	content := hit.Title
 	if hit.StoryText != "" {
 		content = hit.Title + "\n\n" + cleanHNText(hit.StoryText)
@@ -205,10 +208,11 @@ func (s *PublicSources) redditListing(ctx context.Context, pathAndQuery string, 
 	return posts, nil
 }
 
-// SearchDevTo lists fresh articles for the term's first usable word (Dev.to
-// only filters by single-word tags). since is applied locally.
+// SearchDevTo lists fresh articles for the term's most specific word (Dev.to
+// only filters by single-word tags) and keeps those that mention the
+// keyword (devtoRelevant). since is applied locally.
 func (s *PublicSources) SearchDevTo(ctx context.Context, term string, since time.Time) ([]Post, error) {
-	tag := extractFirstWord(term)
+	tag := devtoTag(term)
 	if tag == "" {
 		return nil, nil
 	}
@@ -223,7 +227,7 @@ func (s *PublicSources) SearchDevTo(ctx context.Context, term string, since time
 		if a.Description != "" {
 			content = a.Title + "\n\n" + a.Description
 		}
-		if content == "" {
+		if content == "" || !devtoRelevant(content, term) {
 			continue
 		}
 		var published time.Time

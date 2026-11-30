@@ -100,7 +100,7 @@ func TestSearchDevTo(t *testing.T) {
 	src := newTestSources(t, func(w http.ResponseWriter, r *http.Request) {
 		gotQuery = r.URL.RawQuery
 		fmt.Fprintf(w, `[
-			{"id":7,"title":"Postgres tips","description":"some long enough description","url":"https://dev.to/a/p","published_at":%q,"user":{"username":"a"}},
+			{"id":7,"title":"Postgres tuning tips","description":"some long enough description","url":"https://dev.to/a/p","published_at":%q,"user":{"username":"a"}},
 			{"id":8,"title":"Old","url":"https://dev.to/a/o","published_at":%q,"user":{"username":"b"}}
 		]`, now.Format(time.RFC3339), now.AddDate(0, -2, 0).Format(time.RFC3339))
 	})
