@@ -70,7 +70,7 @@ func TestInviteSignupDB(t *testing.T) {
 	// StartInvite keeps the token in a cookie and hands off to the provider.
 	rec := httptest.NewRecorder()
 	h.StartInvite(rec, httptest.NewRequest(http.MethodGet, "/auth/invite/start?token=abc&via=oidc", nil))
-	if loc := rec.Header().Get("Location"); loc != "http://app.test/api/v1/auth/oidc?screen=register" || !strings.Contains(rec.Header().Get("Set-Cookie"), "le_invite=abc") {
+	if loc := rec.Header().Get("Location"); loc != "http://app.test/api/v1/auth/oidc" || !strings.Contains(rec.Header().Get("Set-Cookie"), "le_invite=abc") {
 		t.Fatalf("start invite: %s %v", loc, rec.Header())
 	}
 	rec = httptest.NewRecorder()
