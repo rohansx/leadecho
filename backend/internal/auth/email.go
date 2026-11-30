@@ -48,6 +48,10 @@ type EmailHandler struct {
 	versions     *SessionVersions
 	proxyHops    int
 	logger       zerolog.Logger
+	// OnSignup runs for a new account's workspace once its email is proven
+	// (billing: start the free trial; it must be safe to call twice). A
+	// failure is logged; the account still exists.
+	OnSignup func(ctx context.Context, workspaceID string) error
 }
 
 func NewEmailHandler(cfg Config, q *database.Queries, counter Counter, versions *SessionVersions, logger zerolog.Logger) *EmailHandler {
@@ -236,6 +240,7 @@ func (h *EmailHandler) Verify(w http.ResponseWriter, r *http.Request) {
 	}
 	h.versions.Forget(userID)
 	if user, err := h.queries.GetUser(r.Context(), userID); err == nil {
+		h.runSignupHook(r.Context(), user.WorkspaceID)
 		go h.mail.welcome(context.Background(), user.Name, user.Email)
 	}
 	http.Redirect(w, r, h.frontendURL+"/login?verified=1", http.StatusFound)
@@ -411,6 +416,10 @@ func (h *EmailHandler) createAccount(ctx context.Context, externalID, email, nam
 		}
 	}
 	h.logger.Info().Str("user_id", user.ID).Str("source", strings.SplitN(externalID, "_", 2)[0]).Msg("new user registered")
+	// An address that still has to be verified gets the hook once it is (Verify).
+	if verified || !h.requireVerif {
+		h.runSignupHook(ctx, ws.ID)
+	}
 	return user, ws, nil
 }
 
@@ -476,3 +485,12 @@ func (h *EmailHandler) ip(r *http.Request) string { return clientip.From(r, h.pr
 var errNotFound = pgx.ErrNoRows
 
 func isNotFound(err error) bool { return errors.Is(err, errNotFound) }
+
+func (h *EmailHandler) runSignupHook(ctx context.Context, workspaceID string) {
+	if h.OnSignup == nil {
+		return
+	}
+	if err := h.OnSignup(ctx, workspaceID); err != nil {
+		h.logger.Error().Err(err).Str("workspace_id", workspaceID).Msg("signup hook failed")
+	}
+}

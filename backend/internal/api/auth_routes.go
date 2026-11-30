@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -20,7 +21,7 @@ import (
 // registerAuthRoutes mounts built-in auth: email/password (with verification
 // and reset), and Google/GitHub OAuth when their credentials are configured.
 // It returns the session-version checker the protected-route middleware uses.
-func registerAuthRoutes(r chi.Router, cfg *config.Config, q *database.Queries, redis *goredis.Client, logger zerolog.Logger) *auth.SessionVersions {
+func registerAuthRoutes(r chi.Router, cfg *config.Config, q *database.Queries, redis *goredis.Client, onSignup func(context.Context, string) error, logger zerolog.Logger) *auth.SessionVersions {
 	versions := auth.NewSessionVersions(q)
 	var counter auth.Counter
 	if redis != nil {
@@ -35,6 +36,7 @@ func registerAuthRoutes(r chi.Router, cfg *config.Config, q *database.Queries, r
 		TrustedProxyHops:    cfg.TrustedProxyHops,
 		FromEmail:           cfg.DigestFromEmail, // one verified sender for all mail
 	}, q, counter, versions, logger)
+	email.OnSignup = onSignup
 	if !email.RequiresVerification() {
 		logger.Warn().Msg("RESEND_API_KEY not set: email verification and password-reset emails are disabled; new password accounts are auto-verified")
 	}

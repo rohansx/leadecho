@@ -3,6 +3,10 @@ import { AnimatePresence, motion } from 'framer-motion';
 
 const faqs = [
   {
+    q: 'How does the free trial work?',
+    a: "Every new account gets Pro for 7 days with no credit card: Reddit, X and LinkedIn, hiring signals, prospecting and 2,000 credits. Pick a plan any time to keep it. If you don't, the account moves to Free (3 keywords, free sources) on day 8. Nothing is charged.",
+  },
+  {
     q: 'Does it work without API keys?',
     a: "Yes. Reddit, Hacker News, Dev.to and Bluesky need no keys. On the hosted plans, AI scoring and X/LinkedIn search are included and paid for with credits. Self-hosted, you bring your own AI key and a treg token for X/LinkedIn; no browser cookies needed.",
   },

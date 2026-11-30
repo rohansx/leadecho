@@ -23,7 +23,7 @@ export interface OpsWorkspace {
   owner_email: string;
   created_at: string;
   plan: "free" | "solo" | "starter" | "pro";
-  plan_source: "free" | "dodo" | "comp";
+  plan_source: "free" | "dodo" | "comp" | "trial";
   credit_balance: number;
   keyword_limit: number;
   active_keywords: number;

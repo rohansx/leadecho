@@ -193,7 +193,8 @@ func (q *Queries) OpsSetPaidData(ctx context.Context, arg OpsSetPaidDataParams) 
 }
 
 const opsSetPlan = `-- name: OpsSetPlan :exec
-UPDATE workspaces SET plan = $1, plan_source = $2, keyword_limit = $3, updated_at = now()
+UPDATE workspaces SET plan = $1, plan_source = $2, keyword_limit = $3,
+    plan_renews_at = CASE WHEN plan_source = 'trial' THEN NULL ELSE plan_renews_at END, updated_at = now()
 WHERE id = $4
 `
 

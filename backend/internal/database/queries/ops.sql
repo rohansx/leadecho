@@ -28,7 +28,8 @@ SELECT coalesce((SELECT sum(t.cost_micro) FROM treg_calls t WHERE t.created_at >
        coalesce((SELECT sum(e.estimated_cost_usd::numeric) FROM llm_usage_events e WHERE e.created_at >= @since::timestamptz), 0)::float8 AS ai_usd;
 
 -- name: OpsSetPlan :exec
-UPDATE workspaces SET plan = @plan, plan_source = @plan_source, keyword_limit = @keyword_limit, updated_at = now()
+UPDATE workspaces SET plan = @plan, plan_source = @plan_source, keyword_limit = @keyword_limit,
+    plan_renews_at = CASE WHEN plan_source = 'trial' THEN NULL ELSE plan_renews_at END, updated_at = now()
 WHERE id = @workspace_id;
 
 -- name: OpsSetPaidData :exec
