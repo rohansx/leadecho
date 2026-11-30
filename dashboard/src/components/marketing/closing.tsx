@@ -19,7 +19,7 @@ export function FinalCta() {
           </p>
           <div className="mt-9 flex flex-wrap gap-3">
             <Link to="/register" className={btnPrimary}>
-              Start free
+              Try Pro free for 7 days
             </Link>
             <a href={GITHUB_URL} target="_blank" rel="noreferrer" className={btnSecondary}>
               Self-host from GitHub

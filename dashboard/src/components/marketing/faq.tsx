@@ -4,6 +4,10 @@ import { Reveal } from "./fx";
 
 const faqs = [
   {
+    q: "How does the free trial work?",
+    a: "Every new account gets Pro for 7 days with no credit card: Reddit, X and LinkedIn, hiring signals, prospecting and 2,000 credits. Pick a plan any time to keep it. If you don't, the account moves to Free (3 keywords, free sources) on day 8 and nothing is charged.",
+  },
+  {
     q: "How is this different from keyword alerts?",
     a: "Keyword alerts match strings and fire on everything. LeadEcho matches meaning, scores intent, explains each score, tells you who is asking when they can be identified, and can track clicks and signups from your replies. The aim is a short list worth reading, not every post that mentions a word.",
   },

@@ -141,12 +141,13 @@ export function Hero() {
           </p>
           <div className="mt-9 flex flex-wrap gap-3">
             <Link to="/register" className={btnPrimary}>
-              Start free
+              Try Pro free for 7 days
             </Link>
             <a href={GITHUB_URL} target="_blank" rel="noreferrer" className={btnSecondary}>
               Self-host from GitHub
             </a>
           </div>
+          <p className="mt-3 text-[13px] text-muted-foreground">No credit card. Reddit, X, LinkedIn and hiring signals included.</p>
           <div className="mt-12 flex flex-wrap items-center gap-x-5 gap-y-3 text-muted-foreground">
             {platforms.map(({ name, Icon }) => (
               <span key={name} title={name}>
