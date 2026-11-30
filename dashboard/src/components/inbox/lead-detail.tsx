@@ -39,6 +39,8 @@ import { intentTone, openNeedTone, platformTone, scoreBand } from "@/lib/tones";
 import type { Mention, Reply } from "@/lib/types";
 import { TagChips, VoteButtons } from "@/components/inbox/intent-tags";
 import { lastVote, NOT_A_FIT_REASONS, notAFitNote } from "@/lib/lead-vote";
+import { leadVerdict, scorerReason, VERDICT_LABEL, type VerdictCall } from "@/lib/verdict";
+import { cn } from "@/lib/utils";
 import { MarkPosted } from "@/components/inbox/mark-posted";
 import { EnrichmentCard } from "./enrichment-card"; // enrich
 import { IdentityCard } from "./identity-card"; // identity
@@ -832,20 +834,48 @@ export type NotAFitMutation = UseMutationResult<void, Error, { mentionId: string
  * re-sends the vote with that note and archives the lead with it (as the old
  * "Not a fit…" menu did), then moves on if this lead is still open.
  */
+const VERDICT_TONE: Record<VerdictCall, string> = {
+  buyer: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300",
+  maybe: "bg-amber-500/15 text-amber-700 dark:text-amber-300",
+  not_buyer: "bg-muted text-muted-foreground",
+};
+
+/**
+ * The verdict first: "worth replying?" for a strong lead (or the scorer's
+ * reason when there is no verdict), with a quiet 👍 / 👎 to agree or not
+ * (y / n). After 👎, a reason chip archives the lead with that note.
+ */
 function LeadVoteBar({ mention, notAFit }: { mention: Mention; notAFit: NotAFitMutation }) {
   const band = scoreBand(mention.relevance_score);
   const mine = notAFit.variables?.mentionId === mention.id;
   const busy = notAFit.isPending && mine;
+  const verdict = leadVerdict(mention);
+  const fallback = verdict ? "" : scorerReason(mention);
   return (
-    <div className="flex flex-wrap items-center gap-2 px-6 py-2.5 border-b border-border shrink-0">
-      <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${band.tone}`}>
-        {mention.relevance_score != null && <span className="tabular-nums">{mention.relevance_score.toFixed(1)} · </span>}
-        {band.label}
-      </span>
-      <span className="text-sm text-muted-foreground">Is this a lead?</span>
-      <VoteButtons key={mention.id} mention={mention} shortcuts />
+    <div className="px-6 py-3 border-b border-border shrink-0 space-y-1.5">
+      <div className="flex items-start gap-2">
+        <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold tabular-nums ${band.tone}`} title={band.label}>
+          {mention.relevance_score != null ? mention.relevance_score.toFixed(1) : band.label}
+        </span>
+        {verdict && (
+          <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold ${VERDICT_TONE[verdict.call]}`}>{VERDICT_LABEL[verdict.call]}</span>
+        )}
+        <p className={cn("min-w-0 flex-1 text-sm", !verdict && "text-muted-foreground line-clamp-2")} title={fallback || undefined}>
+          {verdict ? verdict.headline : fallback}
+        </p>
+        <div className="shrink-0 -my-1">
+          <VoteButtons key={mention.id} mention={mention} shortcuts compact />
+        </div>
+      </div>
+      {verdict && verdict.reasons.length > 0 && (
+        <ul className="flex flex-wrap gap-x-4 gap-y-0.5 pl-1 text-xs text-muted-foreground">
+          {verdict.reasons.map((r, i) => (
+            <li key={`${i}-${r}`} className="before:mr-1.5 before:content-['·']">{r}</li>
+          ))}
+        </ul>
+      )}
       {lastVote(mention) === "down" && mention.status !== "archived" && (
-        <div role="group" aria-label="Why not? Archives the lead" className="flex flex-wrap items-center gap-1">
+        <div role="group" aria-label="Why not? Archives the lead" className="flex flex-wrap items-center gap-1 pl-1">
           <span className="text-xs text-muted-foreground">Why not?</span>
           {NOT_A_FIT_REASONS.map((r) => (
             <button

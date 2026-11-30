@@ -14,6 +14,8 @@ import {
   type ChatMessage,
   type ToolCall,
 } from "@/lib/chat";
+import { postPrompts } from "@/lib/lead-prompts";
+import { leadVerdict } from "@/lib/verdict";
 import type { Mention } from "@/lib/types";
 import { isCompanySignal } from "@/lib/research";
 
@@ -27,7 +29,6 @@ const PROSPECT_PROMPTS = [
   "Who else there could I write to?",
   "What should I know before I write to them?",
 ];
-const POST_PROMPTS = ["Is this person a real buyer?", "What does their company do?", "How should I reply?"];
 
 const threadKey = (mentionId: string) => `le-lead-thread:${mentionId}`;
 
@@ -193,7 +194,8 @@ export function LeadAssistant({ mention }: { mention: Mention }) {
         <span className="text-xs text-muted-foreground">It knows this lead and your product, and can search the web.</span>
       </div>
 
-      <YourCustomers />
+      {/* Only company leads are compared with your customers. */}
+      {(isCompany || signal === "prospect") && <YourCustomers />}
 
       {shown.length > 0 && (
         <div className="mb-3 max-h-[28rem] space-y-4 overflow-y-auto pr-1">
@@ -205,7 +207,7 @@ export function LeadAssistant({ mention }: { mention: Mention }) {
 
       {shown.length === 0 && (
         <div className="mb-3 flex flex-wrap gap-2">
-          {(signal === "prospect" ? PROSPECT_PROMPTS : isCompany ? HIRING_PROMPTS : POST_PROMPTS).map((p) => (
+          {(signal === "prospect" ? PROSPECT_PROMPTS : isCompany ? HIRING_PROMPTS : postPrompts(mention, leadVerdict(mention) !== null)).map((p) => (
             <button
               key={p}
               type="button"

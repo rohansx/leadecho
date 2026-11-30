@@ -56,6 +56,7 @@ const (
 	ReasonSearch   = "search"
 	ReasonDraft    = "draft_reply"
 	ReasonChat     = "chat"
+	ReasonVerdict  = "lead_verdict"
 	ReasonEnrich   = "enrichment"
 	ReasonResearch = "research"
 	ReasonPlan     = "plan_allowance"

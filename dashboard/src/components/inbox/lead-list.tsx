@@ -7,7 +7,8 @@ import { ACTION_KINDS, INBOX_QUEUES, INTENT_LABELS, INTENT_TAGS, MENTION_STATUSE
 import { POSTED_RANGES, postedSince } from "@/lib/posted-range";
 import { intentTone, scoreBand, voteTone } from "@/lib/tones";
 import { lastVote } from "@/lib/lead-vote";
-import { TagChips, tagLabel, VoteButtons } from "@/components/inbox/intent-tags";
+import { leadVerdict, VERDICT_LABEL } from "@/lib/verdict";
+import { TagChips, tagLabel } from "@/components/inbox/intent-tags";
 import { hiringText } from "@/lib/lead-age";
 import { PlatformLogo } from "@/components/ui/platform-logo";
 import { ExportCsvButton } from "@/components/sources/export-csv-button"; // sources
@@ -479,6 +480,7 @@ export function LeadList({
             // A filter that already names the action would repeat it on every row.
             const badge = m.next_action && !(isActionView && actionKind) ? actionLabel[m.next_action] : null;
             const vote = lastVote(m);
+            const verdict = leadVerdict(m);
             // A down vote does not take a post out of the queue (only archive
             // does), so it stays, dimmed, with its chip.
             return (
@@ -518,6 +520,11 @@ export function LeadList({
                       </span>
                     )}
                     <SearchRankBadge meta={m.platform_metadata} />
+                    {verdict?.call === "buyer" && (
+                      <span className="rounded-full bg-emerald-500/15 px-1.5 py-px text-[10px] font-medium text-emerald-700 dark:text-emerald-300" title={verdict.headline}>
+                        {VERDICT_LABEL.buyer}
+                      </span>
+                    )}
                     {vote && (
                       <span className={`rounded-full px-1.5 py-px text-[10px] font-medium ${voteTone(vote)}`}>
                         {vote === "up" ? "Lead" : "Not a lead"}
@@ -554,17 +561,6 @@ export function LeadList({
                   </div>
                 </div>
               </button>
-              {/* Over the row's bottom-right corner, so it takes no height. Always on the open
-                  row; else on hover or keyboard focus, and on touch / narrow screens until voted. */}
-              <div
-                className={`absolute bottom-2 right-3 transition-opacity ${
-                  selectedId === m.id
-                    ? ""
-                    : `${vote ? "opacity-0 pointer-events-none" : "md:[@media(hover:hover)]:opacity-0 md:[@media(hover:hover)]:pointer-events-none"} group-hover:opacity-100 group-hover:pointer-events-auto group-focus-within:opacity-100 group-focus-within:pointer-events-auto`
-                }`}
-              >
-                <VoteButtons mention={m} />
-              </div>
               </motion.div>
             );
           })}

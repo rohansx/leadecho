@@ -665,6 +665,9 @@ func (m *Monitor) classifyAndStore(ctx context.Context, wsID string, a mentionAl
 	}
 
 	m.storeIntentTags(ctx, c.alert.WorkspaceID, c.alert.ID, result) // scoring
+	// Before the leads re-score's early return, so that re-score also fills
+	// in (free) the verdict of a strong lead judged before verdicts existed.
+	m.leadVerdict(ctx, c.alert, result, leadMin)
 	if verdictsOnly(ctx) {
 		return
 	}
