@@ -103,6 +103,8 @@ export function LeadList({
   onClearIntent,
   postedFilter = "",
   onPostedChange,
+  sortBy = "recent",
+  onSortChange,
   search,
   onSearchChange,
   onRefresh,
@@ -143,6 +145,8 @@ export function LeadList({
   onClearIntent?: () => void;
   postedFilter?: string;
   onPostedChange?: (range: string) => void;
+  sortBy?: "recent" | "score";
+  onSortChange?: (sort: "recent" | "score") => void;
   search: string;
   onSearchChange: (v: string) => void;
   onRefresh: () => void;
@@ -166,7 +170,7 @@ export function LeadList({
   const loadMoreRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!onLoadMore || !hasMore || !isBrowseView) return;
+    if (!onLoadMore || !hasMore || isProposalsView) return;
     const root = scrollRef.current;
     const target = loadMoreRef.current;
     if (!root || !target) return;
@@ -179,7 +183,7 @@ export function LeadList({
     );
     observer.observe(target);
     return () => observer.disconnect();
-  }, [onLoadMore, hasMore, isLoadingMore, isBrowseView, mentions.length]);
+  }, [onLoadMore, hasMore, isLoadingMore, isProposalsView, mentions.length]);
 
   const queueTabs = [
     { key: INBOX_QUEUES.ACTION_REQUIRED, label: "Leads" },
@@ -273,6 +277,30 @@ export function LeadList({
             );
           })}
         </div>
+
+        {!isProposalsView && onSortChange && (
+          <div className="flex items-center gap-1 text-[11px]" role="group" aria-label="Sort">
+            <span className="text-muted-foreground mr-0.5">Sort:</span>
+            {(
+              [
+                ["recent", "Newest"],
+                ["score", "Best score"],
+              ] as const
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                aria-pressed={sortBy === key}
+                onClick={() => onSortChange(key)}
+                className={`px-2 py-0.5 rounded-md font-medium cursor-pointer transition-colors ${
+                  sortBy === key ? "bg-accent text-foreground" : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
 
         {isActionView && onActionKindChange && queueCounts?.actions && (
           <div className="flex gap-1.5 flex-wrap">
@@ -565,13 +593,13 @@ export function LeadList({
             );
           })}
 
-        {isBrowseView && hasMore && (
+        {!isProposalsView && hasMore && (
           <div ref={loadMoreRef} className="py-4 text-center text-xs text-muted-foreground">
             {isLoadingMore ? "Loading more…" : "Scroll for more"}
           </div>
         )}
 
-        {isBrowseView && !hasMore && mentions.length > 0 && (
+        {!isProposalsView && !hasMore && mentions.length > 30 && (
           <div className="py-4 text-center text-xs text-muted-foreground">
             End of list · {mentions.length.toLocaleString()} loaded
           </div>

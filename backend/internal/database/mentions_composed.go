@@ -30,6 +30,8 @@ type ListMentionsComposedParams struct {
 	Until time.Time
 	Lim   int32
 	Off   int32
+	// Sort: "" or "recent" = newest post first; "score" = best score first.
+	Sort string
 }
 
 // buildWhere returns the composed WHERE clause and its positional args. The tier
@@ -370,16 +372,14 @@ WHERE workspace_id = $1
 const mentionColumns = `id, workspace_id, keyword_id, platform, platform_id, url, title, content, content_tsv, author_username, author_profile_url, author_karma, author_account_age_days, relevance_score, intent, conversion_probability, status, assigned_to, platform_metadata, engagement_metrics, keyword_matches, platform_created_at, created_at, updated_at, content_embedding, scoring_metadata, awareness_level, intent_tags, sentiment, canonical_url, content_simhash`
 
 // ListMentionsComposed applies all provided filters together (ANDed), with
-// pagination. The action queue lists the best score first, then the most
-// recent post: having a draft does not move a lead up. Every other list,
-// browse-all included, shows the newest post first (when it was posted, not
-// when we found it). Many rows share a score and a post time, so the id
-// settles ties: without it a row can repeat on, or be missing from, the next
-// page.
+// pagination. Every list shows the newest post first (when it was posted,
+// not when we found it) unless Sort is "score": best score first, then
+// newest. Many rows share a score and a post time, so the id settles ties:
+// without it a row can repeat on, or be missing from, the next page.
 func (q *Queries) ListMentionsComposed(ctx context.Context, p ListMentionsComposedParams) ([]Mention, error) {
 	where, args := p.buildWhere()
 	orderBy := "COALESCE(platform_created_at, created_at) DESC, id"
-	if p.Queue == "action_required" {
+	if p.Sort == "score" {
 		orderBy = "COALESCE(relevance_score, 0) DESC, " + orderBy
 	}
 	args = append(args, p.Lim, p.Off)
