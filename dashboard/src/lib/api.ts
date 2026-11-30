@@ -61,6 +61,7 @@ export function listMentions(params?: {
   sentiment?: string;
   since?: string; // RFC 3339; when the post was written
   until?: string;
+  sort?: "recent" | "score"; // default recent: newest post first
   limit?: number;
   offset?: number;
 }) {
@@ -77,6 +78,7 @@ export function listMentions(params?: {
   if (params?.escalation_kind) q.set("escalation_kind", params.escalation_kind);
   if (params?.tag) q.set("tag", params.tag);
   if (params?.sentiment) q.set("sentiment", params.sentiment);
+  if (params?.sort) q.set("sort", params.sort);
   if (params?.limit) q.set("limit", String(params.limit));
   if (params?.offset) q.set("offset", String(params.offset));
   const qs = q.toString();

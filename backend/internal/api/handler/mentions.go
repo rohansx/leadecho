@@ -181,6 +181,12 @@ func (h *MentionHandler) List(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	params.Lim, params.Off = limit, offset
+	switch params.Sort = r.URL.Query().Get("sort"); params.Sort {
+	case "", "recent", "score":
+	default:
+		writeError(w, http.StatusBadRequest, `sort must be "recent" or "score"`)
+		return
+	}
 
 	mentions, err := h.q.ListMentionsComposed(ctx, params)
 	if err != nil {

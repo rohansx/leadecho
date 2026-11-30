@@ -40,6 +40,7 @@ interface InboxSearch {
   sentiment?: string; // scoring
   intent?: string; // set by Analytics' "Mentions by intent" links
   posted?: string; // "24h" | "7d" | "30d" | "90d"
+  sort?: "score"; // unset: newest post first
   id?: string;
   tab?: string; // person360: the lead's open tab
   loosened?: string; // onboarding: set when first value fell back below high fit
@@ -63,6 +64,7 @@ export const Route = createFileRoute("/_dashboard/inbox")({
     sentiment: typeof search.sentiment === "string" ? search.sentiment : undefined,
     intent: typeof search.intent === "string" ? search.intent : undefined,
     posted: isPostedRange(search.posted) ? search.posted : undefined,
+    sort: search.sort === "score" ? "score" : undefined,
     id: typeof search.id === "string" ? search.id : undefined,
     tab: search.tab === "person360" || search.tab === "thread" ? search.tab : undefined,
     loosened: typeof search.loosened === "string" ? search.loosened : undefined, // onboarding
@@ -72,7 +74,7 @@ export const Route = createFileRoute("/_dashboard/inbox")({
 
 function InboxPage() {
   const search = Route.useSearch();
-  const { q = "", platform = "", status = "", tag = "", sentiment = "", intent = "", posted = "", id } = search;
+  const { q = "", platform = "", status = "", tag = "", sentiment = "", intent = "", posted = "", sort, id } = search;
   const navigate = useNavigate({ from: Route.fullPath });
   const queryClient = useQueryClient();
 
@@ -153,6 +155,7 @@ function InboxPage() {
       isBrowseView ? sentiment : "",
       isBrowseView ? intent : "",
       isBrowseView ? posted : "",
+      sort ?? "recent",
     ],
     queryFn: ({ pageParam }) =>
       listMentions({
@@ -165,6 +168,7 @@ function InboxPage() {
         sentiment: isBrowseView && sentiment ? sentiment : undefined,
         intent: isBrowseView && intent ? intent : undefined,
         since: isBrowseView ? postedSince(posted) : undefined,
+        sort: sort ?? "recent",
         limit: PAGE_SIZE,
         offset: pageParam,
       }),
@@ -383,7 +387,7 @@ function InboxPage() {
         proposals={proposals}
         isLoading={isProposalsView ? proposalsLoading : isLoading}
         isLoadingMore={isFetchingNextPage}
-        hasMore={Boolean(hasNextPage) && isBrowseView}
+        hasMore={Boolean(hasNextPage)}
         onLoadMore={() => {
           if (hasNextPage && !isFetchingNextPage) void fetchNextPage();
         }}
@@ -410,6 +414,8 @@ function InboxPage() {
         onClearIntent={() => setSearch({ intent: undefined })}
         postedFilter={posted}
         onPostedChange={(r) => setSearch({ posted: r || undefined })}
+        sortBy={sort ?? "recent"}
+        onSortChange={(v) => setSearch({ sort: v === "score" ? "score" : undefined, id: undefined })}
         search={q}
         onSearchChange={(v) => setSearch({ q: v || undefined })}
         onRefresh={handleRefresh}
