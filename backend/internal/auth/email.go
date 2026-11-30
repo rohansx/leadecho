@@ -389,7 +389,25 @@ func (h *EmailHandler) fail(w http.ResponseWriter, err error, what string) {
 }
 
 // createAccount makes a workspace + admin user. verified marks the email verified.
+// A provider-verified sign-up that came through a team invite link joins
+// that workspace instead (see inviteFrom).
 func (h *EmailHandler) createAccount(ctx context.Context, externalID, email, name, avatar, passwordHash string, verified bool) (database.User, database.Workspace, error) {
+	// Came through an invite link (the token rides in ctx) with a
+	// provider-verified email: join that workspace instead. An invite for
+	// another address is ignored and they get their own account.
+	if c := inviteFrom(ctx); verified && c != nil && c.token != "" {
+		u, err := h.queries.JoinByInviteToken(ctx, hashToken(c.token), email, database.JoinParams{
+			ExternalID: externalID, Name: name, AvatarURL: avatar, PasswordHash: passwordHash})
+		switch {
+		case err == nil:
+			c.joined = true
+			ws, err := h.queries.GetWorkspace(ctx, u.WorkspaceID)
+			h.logger.Info().Str("user_id", u.ID).Str("workspace_id", u.WorkspaceID).Msg("invited user joined")
+			return u, ws, err
+		case !errors.Is(err, pgx.ErrNoRows):
+			return database.User{}, database.Workspace{}, fmt.Errorf("join by invite: %w", err)
+		}
+	}
 	ws, err := h.queries.CreateWorkspace(ctx, database.CreateWorkspaceParams{
 		ClerkOrgID: externalID + "_org",
 		Name:       name + "'s Workspace",

@@ -15,6 +15,7 @@ import { Badge } from "@/components/ui/badge";
 import { Puzzle, Copy, Check, AlertTriangle, Router, KeyRound, Activity, Download, LogOut } from "lucide-react";
 import { ErrorBoundary } from "@/components/error-boundary";
 import { IntegrationsCard } from "@/components/settings/integrations-card";
+import { TeamCard } from "@/components/settings/team-card";
 import { ApiMcpCard } from "@/components/settings/api-mcp-card"; // mcp
 import { BillingCard } from "@/components/settings/billing-card"; // billing
 import { DraftsCard } from "@/components/settings/drafts-card";
@@ -38,6 +39,7 @@ import {
 
 const TABS = [
   { key: "account", label: "Account" },
+  { key: "team", label: "Team" },
   { key: "billing", label: "Plan & billing" },
   { key: "replies", label: "Replies" },
   { key: "product", label: "Product" },
@@ -688,6 +690,7 @@ function SettingsPage() {
       {/* keyed by tab: a card that crashes takes down only its own tab */}
       <ErrorBoundary key={tab}>
         {tab === "account" && <AccountCard />}
+        {tab === "team" && <TeamCard />}
         {tab === "billing" && <BillingCard />}
         {tab === "replies" && <DraftsCard />}
         {tab === "product" && <ProductTypeCard />}

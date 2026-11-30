@@ -18,14 +18,16 @@ func TestPlans(t *testing.T) {
 		id             string
 		price, credits int
 		keywordLimit   int
+		seats          int
 	}{
-		{"free", 0, 300, 3},
-		{"starter", 4900, 5000, 15},
-		{"pro", 14900, 20000, 50},
+		{"free", 0, 300, 3, 1},
+		{"solo", 1900, 1500, 5, 1},
+		{"starter", 4900, 5000, 15, 3},
+		{"pro", 14900, 20000, 50, 10},
 	}
 	for _, c := range cases {
 		p, ok := PlanByID(c.id)
-		if !ok || p.PriceCents != c.price || p.MonthlyCredits != c.credits || p.KeywordLimit != c.keywordLimit {
+		if !ok || p.PriceCents != c.price || p.MonthlyCredits != c.credits || p.KeywordLimit != c.keywordLimit || p.Seats != c.seats {
 			t.Errorf("plan %s = %+v ok=%v", c.id, p, ok)
 		}
 	}

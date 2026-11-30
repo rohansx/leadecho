@@ -140,7 +140,7 @@ func NewRouter(logger zerolog.Logger, db *pgxpool.Pool, redis *goredis.Client, c
 			w.Write([]byte(`{"message":"pong"}`))
 		})
 
-		sessionVersions := registerAuthRoutes(r, cfg, queries, redis, credits.StartTrial, logger)
+		sessionVersions, emailAuth := registerAuthRoutes(r, cfg, queries, redis, credits.StartTrial, logger)
 
 		// Encryption key for BYOK API keys
 		encKey := crypto.DeriveKey(cfg.EncryptionKeyOrDefault())
@@ -151,6 +151,15 @@ func NewRouter(logger zerolog.Logger, db *pgxpool.Pool, redis *goredis.Client, c
 		// Protected API routes
 		r.Group(func(r chi.Router) {
 			r.Use(middleware.Auth(cfg.JWTSecret, sessionVersions))
+			r.Use(middleware.ViewerReadOnly)
+
+			// Team: members, invites, roles (changes are admin-only in the handler)
+			team := handler.NewTeamHandler(queries, emailAuth, credits, logger)
+			r.Get("/team", team.Get)
+			r.Post("/team/invites", team.Invite)
+			r.Delete("/team/invites/{id}", team.RevokeInvite)
+			r.Patch("/team/members/{id}", team.SetRole)
+			r.Delete("/team/members/{id}", team.Remove)
 
 			// Mentions
 			mentions := handler.NewMentionHandler(queries, rs)
@@ -257,14 +266,14 @@ func NewRouter(logger zerolog.Logger, db *pgxpool.Pool, redis *goredis.Client, c
 			// Notifications (Slack/Discord webhooks)
 			notifs := handler.NewNotificationHandler(queries, cfg.ResendAPIKey)
 			r.Get("/notifications/webhooks", notifs.GetWebhookConfig)
-			r.Put("/notifications/webhooks", notifs.SaveWebhookConfig)
-			r.Post("/notifications/webhooks/test", notifs.TestWebhook)
+			r.With(middleware.AdminOnly).Put("/notifications/webhooks", notifs.SaveWebhookConfig)
+			r.With(middleware.AdminOnly).Post("/notifications/webhooks/test", notifs.TestWebhook)
 
 			// Settings (BYOK API keys)
 			settings := handler.NewSettingsHandler(queries, encKey)
 			r.Get("/settings/api-keys", settings.GetAPIKeys)
-			r.Put("/settings/api-keys", settings.SaveAPIKey)
-			r.Delete("/settings/api-keys", settings.DeleteAPIKey)
+			r.With(middleware.AdminOnly).Put("/settings/api-keys", settings.SaveAPIKey)
+			r.With(middleware.AdminOnly).Delete("/settings/api-keys", settings.DeleteAPIKey)
 
 			// digests (P1 #13): daily/weekly digest settings + HTML preview
 			digests := handler.NewDigestHandler(digest.NewService(queries, llmRouter,
@@ -276,16 +285,16 @@ func NewRouter(logger zerolog.Logger, db *pgxpool.Pool, redis *goredis.Client, c
 			// Outbound integrations (signed webhook, HubSpot, Attio)
 			integrations := handler.NewIntegrationsHandler(queries, encKey)
 			r.Get("/settings/integrations", integrations.Get)
-			r.Put("/settings/integrations", integrations.Save)
-			r.Post("/settings/integrations/test-webhook", integrations.TestWebhook)
+			r.With(middleware.AdminOnly).Put("/settings/integrations", integrations.Save)
+			r.With(middleware.AdminOnly).Post("/settings/integrations/test-webhook", integrations.TestWebhook)
 
 			// LLM Router (BYOK provider keys, model routing, usage)
 			llmHandler := handler.NewLLMHandler(llmRouter)
 			r.Get("/llm/config", llmHandler.GetConfig)
-			r.Put("/llm/config", llmHandler.SaveConfig)
-			r.Put("/llm/providers/{provider}/key", llmHandler.SaveProviderKey)
-			r.Delete("/llm/providers/{provider}/key", llmHandler.DeleteProviderKey)
-			r.Post("/llm/providers/{provider}/verify", llmHandler.VerifyProvider)
+			r.With(middleware.AdminOnly).Put("/llm/config", llmHandler.SaveConfig)
+			r.With(middleware.AdminOnly).Put("/llm/providers/{provider}/key", llmHandler.SaveProviderKey)
+			r.With(middleware.AdminOnly).Delete("/llm/providers/{provider}/key", llmHandler.DeleteProviderKey)
+			r.With(middleware.AdminOnly).Post("/llm/providers/{provider}/verify", llmHandler.VerifyProvider)
 			r.Get("/llm/usage", llmHandler.Usage)
 
 			// treg feature: workspace data (treg) spend this month

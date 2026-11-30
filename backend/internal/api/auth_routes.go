@@ -20,8 +20,9 @@ import (
 
 // registerAuthRoutes mounts built-in auth: email/password (with verification
 // and reset), and Google/GitHub OAuth when their credentials are configured.
-// It returns the session-version checker the protected-route middleware uses.
-func registerAuthRoutes(r chi.Router, cfg *config.Config, q *database.Queries, redis *goredis.Client, onSignup func(context.Context, string) error, logger zerolog.Logger) *auth.SessionVersions {
+// It returns the session-version checker the protected-route middleware uses
+// and the email handler (team invites send mail through it).
+func registerAuthRoutes(r chi.Router, cfg *config.Config, q *database.Queries, redis *goredis.Client, onSignup func(context.Context, string) error, logger zerolog.Logger) (*auth.SessionVersions, *auth.EmailHandler) {
 	versions := auth.NewSessionVersions(q)
 	var counter auth.Counter
 	if redis != nil {
@@ -49,6 +50,9 @@ func registerAuthRoutes(r chi.Router, cfg *config.Config, q *database.Queries, r
 	r.Post("/auth/resend-verification", email.ResendVerification)
 	r.Post("/auth/forgot-password", email.ForgotPassword)
 	r.Post("/auth/reset-password", email.ResetPassword)
+	r.Get("/auth/invite", email.InviteInfo)
+	r.Post("/auth/invite/accept", email.AcceptInvite)
+	r.Get("/auth/invite/start", email.StartInvite)
 	// Lobby claimable accounts: this GET is the waitlist's Invite URL.
 	if l := lobby.New(cfg.LobbyURL, cfg.LobbySecretKey); l != nil {
 		var idp auth.IdPUsers
@@ -100,5 +104,5 @@ func registerAuthRoutes(r chi.Router, cfg *config.Config, q *database.Queries, r
 		w.Header().Set("Content-Type", "application/json")
 		w.Write([]byte(providers))
 	})
-	return versions
+	return versions, email
 }
