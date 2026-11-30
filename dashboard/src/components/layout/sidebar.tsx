@@ -79,9 +79,8 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
   const leadsReady = queueCounts?.queues.find((q) => q.queue === INBOX_QUEUES.ACTION_REQUIRED)?.count ?? 0;
   // ops: only the operator's allowlisted emails get a 200 here.
   const { data: isOps } = useQuery({ queryKey: ["ops", "me"], queryFn: opsMe, retry: false, staleTime: 5 * 60_000 });
-  // null = not toggled yet: open on one of its pages so the current page shows.
-  const [moreOpen, setMoreOpen] = useState<boolean | null>(null);
-  const showMore = moreOpen ?? moreItems.some((i) => pathname.startsWith(i.to));
+  // Open by default (Demand and Competitors are daily pages); a click collapses it.
+  const [showMore, setMoreOpen] = useState(true);
 
   return (
     <>
