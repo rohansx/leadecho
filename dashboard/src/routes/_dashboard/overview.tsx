@@ -94,6 +94,24 @@ function LeadRow({ l }: { l: OverviewLead }) {
   );
 }
 
+function PersonRow({ l }: { l: OverviewLead }) {
+  return (
+    <li className="group flex items-start gap-3 rounded-lg px-2 py-2 hover:bg-accent/40">
+      <PlatformLogo platform={l.platform} className="mt-0.5 h-4 w-4 shrink-0" />
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-sm">
+          <span className="font-medium">{l.author || "Someone"}</span>
+          <span className="text-muted-foreground"> · {l.title}</span>
+        </p>
+        {l.why && <p className="line-clamp-2 text-xs text-muted-foreground">{l.why}</p>}
+      </div>
+      <a href={l.url} target="_blank" rel="noreferrer noopener" className="shrink-0 rounded-md border border-border px-2.5 py-1 text-xs font-medium hover:bg-muted">
+        Open
+      </a>
+    </li>
+  );
+}
+
 function ThemeChip({ t }: { t: PlanTheme }) {
   return (
     <Link to="/demand" hash={`theme-${t.id}`} title={`${t.people} people asked`} className="rounded-md border border-border px-2 py-0.5 text-xs hover:bg-muted">
@@ -210,6 +228,15 @@ function OverviewBody({ o }: { o: Overview }) {
           )}
         </Panel>
       </div>
+
+      {!!o.people?.length && (
+        <Panel title="People worth knowing">
+          <p className="-mt-1 text-xs text-muted-foreground">They fit your buyers but aren't asking for anything yet. Follow them or join the conversation; they aren't leads.</p>
+          <ul className="-mx-2">
+            {o.people.map((l) => <PersonRow key={l.mention_id} l={l} />)}
+          </ul>
+        </Panel>
+      )}
 
       <div className="grid gap-3 lg:grid-cols-3">
         <Panel title="What people ask for" action={<PanelLink to="/demand">All themes</PanelLink>}>

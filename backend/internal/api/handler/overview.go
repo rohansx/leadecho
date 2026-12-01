@@ -61,8 +61,10 @@ type overviewResponse struct {
 		ByPlatform    []database.SourceYield `json:"by_platform"`      // this week
 	} `json:"happened"`
 	ReplyNow []database.OverviewLead `json:"reply_now"`
-	Plan     demand.Plan             `json:"plan"`
-	Sources  struct {
+	// People worth knowing: the workspace's buyers with nothing open yet.
+	People  []database.OverviewLead `json:"people"`
+	Plan    demand.Plan             `json:"plan"`
+	Sources struct {
 		WindowDays int                    `json:"window_days"`
 		Yield      []database.SourceYield `json:"yield"`
 		Idle       []database.IdleKeyword `json:"idle_keywords"` // the noisiest first, capped
@@ -97,6 +99,11 @@ func (h *OverviewHandler) leads(ctx context.Context, ws string, now time.Time, m
 		h.warn(err, ws, "leads")
 	} else {
 		out.ReplyNow = l
+	}
+	if p, err := h.q.ListPeopleToKnow(ctx, ws, now.Add(-overviewWindow), minScore, overviewReplies); err != nil {
+		h.warn(err, ws, "people")
+	} else {
+		out.People = p
 	}
 	if n, d, err := h.q.CountOverviewWaiting(ctx, ws, now.Add(-overviewWeek), minScore); err != nil {
 		h.warn(err, ws, "waiting")

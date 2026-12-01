@@ -71,6 +71,8 @@ export interface Overview {
     by_platform: SourceYield[] | null;
   };
   reply_now: OverviewLead[] | null;
+  /** Your buyers with nothing open yet (below the lead line): worth knowing, not replying to. */
+  people?: OverviewLead[] | null;
   plan: Plan;
   sources: {
     window_days: number;

@@ -45,6 +45,45 @@ LIMIT $4`, workspaceID, since, minScore, limit)
 	return out, rows.Err()
 }
 
+// PeopleMinScore is the lowest score a "people worth knowing" post can have.
+// Below it the scorer means off-topic or a story already handled.
+const PeopleMinScore = 3.5
+
+// ListPeopleToKnow returns authors the scorer judged to be the workspace's
+// buyers (author_role "buyer") whose posts sit below the lead line because
+// nothing is open for them yet: an agency sharing how it works, an operator
+// with an opinion. One post per author, highest score first. Hand-written.
+func (q *Queries) ListPeopleToKnow(ctx context.Context, workspaceID string, since time.Time, minScore float64, limit int32) ([]OverviewLead, error) {
+	rows, err := q.db.Query(ctx, `
+SELECT id, platform, author, title, url, score, why, at FROM (
+  SELECT DISTINCT ON (COALESCE(NULLIF(lower(m.author_username), ''), m.id::text))
+         m.id::text AS id, m.platform::text AS platform, COALESCE(m.author_username, '') AS author,
+         LEFT(COALESCE(NULLIF(m.title, ''), m.content), 160) AS title, m.url,
+         m.relevance_score::float8 AS score, LEFT(COALESCE(m.scoring_metadata->>'reasoning', ''), 240) AS why,
+         COALESCE(m.platform_created_at, m.created_at) AS at
+  FROM mentions m
+  WHERE m.workspace_id = $1 AND COALESCE(m.platform_created_at, m.created_at) >= $2 AND m.status = 'new'
+    AND m.scoring_metadata->>'stage' = 'stage3_classified' AND m.scoring_metadata->>'author_role' = 'buyer'
+    AND m.relevance_score >= $5 AND m.relevance_score < $3
+  ORDER BY COALESCE(NULLIF(lower(m.author_username), ''), m.id::text), m.relevance_score DESC
+) p
+ORDER BY score DESC, at DESC
+LIMIT $4`, workspaceID, since, minScore, limit, PeopleMinScore)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []OverviewLead
+	for rows.Next() {
+		var l OverviewLead
+		if err := rows.Scan(&l.MentionID, &l.Platform, &l.Author, &l.Title, &l.URL, &l.Score, &l.Why, &l.At); err != nil {
+			return nil, err
+		}
+		out = append(out, l)
+	}
+	return out, rows.Err()
+}
+
 // CountOverviewWaiting counts the leads ListOverviewLeads draws from (all of
 // them, not just the shown ones) and how many have a draft ready.
 func (q *Queries) CountOverviewWaiting(ctx context.Context, workspaceID string, since time.Time, minScore float64) (waiting, drafted int, err error) {
