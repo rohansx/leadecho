@@ -29,10 +29,10 @@ WHERE id = $1 AND workspace_id = $2`, mentionID, workspaceID, kind, who, story)
 // `since`, most retold first: the filter reuses these names.
 func (q *Queries) ListMarketStories(ctx context.Context, workspaceID string, since time.Time, limit int32) ([]string, error) {
 	rows, err := q.db.Query(ctx, `
-SELECT platform_metadata->'market'->>'story'
+SELECT min(platform_metadata->'market'->>'story')
 FROM mentions
-WHERE workspace_id = $1 AND created_at >= $2 AND platform_metadata->'market'->>'kind' = 'news'
-GROUP BY 1 ORDER BY count(*) DESC, max(created_at) DESC
+WHERE workspace_id = $1 AND created_at >= $2 AND platform_metadata ? 'market' AND platform_metadata->'market'->>'kind' = 'news'
+GROUP BY lower(platform_metadata->'market'->>'story') ORDER BY count(*) DESC, max(created_at) DESC
 LIMIT $3`, workspaceID, since, limit)
 	if err != nil {
 		return nil, err
@@ -70,7 +70,7 @@ SELECT m.id::text, m.platform_metadata->'market'->>'kind',
        LEFT(regexp_replace(COALESCE(NULLIF(m.title, '') || ' · ', '') || COALESCE(m.content, ''), '\s+', ' ', 'g'), 280),
        m.url, COALESCE(m.platform_created_at, m.created_at)
 FROM mentions m
-WHERE m.workspace_id = $1 AND m.created_at >= $2 AND m.platform_metadata->'market'->>'kind' IN ('competitor', 'news')
+WHERE m.workspace_id = $1 AND m.created_at >= $2 AND m.platform_metadata ? 'market' AND m.platform_metadata->'market'->>'kind' IN ('competitor', 'news')
   AND m.status NOT IN ('spam', 'archived')
 ORDER BY COALESCE(m.platform_created_at, m.created_at) DESC
 LIMIT $3`, workspaceID, since, limit)

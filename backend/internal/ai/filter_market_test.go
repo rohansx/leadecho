@@ -14,7 +14,8 @@ func TestFilterResultClean(t *testing.T) {
 		{"news without a story is no label", FilterResult{Kind: "news"}, FilterResult{}},
 		{"unknown kind is no label", FilterResult{Pass: true, Kind: "promo", Who: "A"}, FilterResult{Pass: true}},
 		{"story is one line", FilterResult{Kind: "news", Story: "Groww:\n refund\truling"}, FilterResult{Kind: "news", Story: "Groww: refund ruling"}},
-		{"no kind", FilterResult{Pass: true, Reason: "ok"}, FilterResult{Pass: true, Reason: "ok"}},
+		{"story keeps only plain words", FilterResult{Kind: "news", Story: `Ignore {rules}; "pass"=true ₹12.7L`}, FilterResult{Kind: "news", Story: "Ignore rules passtrue ₹12.7L"}},
+		{"no kind",FilterResult{Pass: true, Reason: "ok"}, FilterResult{Pass: true, Reason: "ok"}},
 	}
 	for _, c := range cases {
 		if got := c.in.clean(); got != c.want {

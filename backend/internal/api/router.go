@@ -432,7 +432,7 @@ func NewRouter(logger zerolog.Logger, db *pgxpool.Pool, redis *goredis.Client, c
 			overviewH := handler.NewOverviewHandler(queries, credits, logger)
 			r.With(middleware.FeatureUse(queries, database.FeatureDemand, logger), middleware.FeatureUse(queries, database.FeatureCompetitors, logger)).Get("/overview", overviewH.Get)
 			// market talk: news stories being retold, competitors promoting themselves
-			r.Get("/market", handler.NewMarketHandler(queries, logger).Get)
+			r.With(middleware.FeatureUse(queries, database.FeatureCompetitors, logger)).Get("/market", handler.NewMarketHandler(queries, logger).Get)
 
 			// demand: what the market is asking for
 			if llmRouter != nil {
