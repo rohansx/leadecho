@@ -85,6 +85,21 @@ VALUES ($1, $2, $3::platform_type, $4, 'https://x/'||$4, 'title '||$4, 'body', $
 			t.Errorf("yield %+v", y)
 		}
 	}
+	// People worth knowing: buyers below the lead line, one post per author.
+	person := func(pid, author, role string, score float64) string {
+		id := post(pid, good, "reddit", "new", score)
+		exec(`UPDATE mentions SET author_username = $2, scoring_metadata = jsonb_build_object('stage', 'stage3_classified', 'author_role', $3::text) WHERE id = $1`, id, author, role)
+		return id
+	}
+	agency := person("q1", "agency", "buyer", 4.5)
+	person("q2", "Agency", "buyer", 4.0)     // same author, lower: not repeated
+	person("q3", "vendor", "non_buyer", 5.0) // not a buyer
+	person("q4", "lurker", "buyer", 2.0)     // under PeopleMinScore
+	person("q5", "asker", "buyer", 7.0)      // a lead: already in reply-now
+	people, err := q.ListPeopleToKnow(ctx, ws.ID, since, LeadMinScore, 5)
+	if err != nil || len(people) != 1 || people[0].MentionID != agency {
+		t.Fatalf("people = %+v, %v; want only q1", people, err)
+	}
 	// A keyword added yesterday is still getting its first results.
 	exec(`INSERT INTO keywords (workspace_id, profile_id, term, platforms, created_at) VALUES ($1, $2, 'new kw', '{reddit}', now() - interval '1 day')`, ws.ID, prof)
 	idle, err := q.ListIdleKeywords(ctx, ws.ID, since, since, LeadMinScore)
