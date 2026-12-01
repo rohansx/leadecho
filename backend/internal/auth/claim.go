@@ -113,7 +113,7 @@ func (h *ClaimHandler) Redeem(w http.ResponseWriter, r *http.Request) {
 	}
 	if h.idp != nil {
 		h.core.logger.Info().Str("user_id", user.ID).Int64("claim_id", red.ClaimID).Msg("account claimed")
-		http.Redirect(w, r, front+"/inbox", http.StatusFound)
+		http.Redirect(w, r, front+"/overview", http.StatusFound)
 		return
 	}
 	http.SetCookie(w, &http.Cookie{

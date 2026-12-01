@@ -26,7 +26,7 @@ function SetPasswordPage() {
   if (loading) return null;
   if (!user) return <Navigate to="/login" replace />;
 
-  const toDashboard = () => navigate({ to: "/inbox", replace: true });
+  const toDashboard = () => navigate({ to: "/overview", replace: true });
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
