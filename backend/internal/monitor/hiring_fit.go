@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"regexp"
 	"strings"
+	"time"
 
 	"leadecho/internal/ai"
 	"leadecho/internal/database"
@@ -11,12 +12,17 @@ import (
 
 // A job post is inferred demand: "hiring a data engineer" fits a Postgres
 // CDC product only when something shows the company runs Postgres. A
-// confirmed contact at a company with no such sign, or hiring for a short
-// contract, is kept under the lead line (noFitPenalty) instead of as a lead.
+// confirmed contact at a company with no such sign is kept under the lead
+// line (noFitPenalty) instead of as a lead. A short contract is skipped
+// before any paid lookup (contractRole).
 
 // noFitPenalty moves a hiring score from [threshold, threshold+0.95] to just
 // under the line, keeping its order.
 const noFitPenalty = 1.0
+
+// minProblemHits: problem-statement words are loose ("replication", "lag"),
+// so one alone is not evidence.
+const minProblemHits = 2
 
 var (
 	fitWordRe = regexp.MustCompile(`[\p{L}\p{N}+#]+`)
@@ -25,12 +31,16 @@ var (
 	// foundingWhyRe: a plan reason that assumes a first or founding hire.
 	foundingWhyRe = regexp.MustCompile(`(?i)\b(first|founding|early)\b`)
 	// contractRoleRe: a fixed-term job is not a team that will need the tool.
-	contractRoleRe  = regexp.MustCompile(`(?i)\b(\d+[- ]?(months?|mos?|weeks?)|fixed[- ]term|contract|contractor|temporary|temp|freelance|interim)\b`)
+	// "Contract" alone is a field ("Contract Manager"), so it counts only as
+	// "(Contract)", "contract role/position/basis", "contract-to-hire" or at
+	// the end of the title. Interim is left out: an interim CTO is a real hire.
+	contractRoleRe = regexp.MustCompile(`(?i)\b\d+[- ]?(months?|mos?|weeks?)\b|\bfixed[- ]term\b|\btemporary\b|\btemp\b|\bfreelance\b|` +
+		`\(\s*contract\w*\b[^)]*\)|\bcontract[- ](role|position|basis|to[- ]hire)\b|\bcontract(or)?\s*$`)
 	smartContractRe = regexp.MustCompile(`(?i)\bsmart contracts?\b`)
 )
 
 // genericFitWords say nothing about a company's stack: they are in every job
-// post or every product description.
+// post, research brief or product description.
 // ponytail: English word list; ask the model if other languages matter.
 var genericFitWords = wordSet(strings.Join(strings.Fields(`a an and or the of for to in on at by with from into your our their its
 	is are be as that this these those it you we they how what why when who not no vs alternative alternatives
@@ -42,74 +52,127 @@ var genericFitWords = wordSet(strings.Join(strings.Fields(`a an and or the of fo
 	build building built scale scaling scalable modern cloud native managed self hosted hosting
 	integration integrations sync syncing api apis replace replacement without need needs using use
 	small large enterprise customer customers user users report reporting dashboard dashboards
-	ai llm agent agents better more less new month months week weeks day days hours`), "|"))
+	ai llm agent agents better more less new month months week weeks day days hours
+	hiring hire hires hired recruit recruits recruiting recruiter recruiters candidate candidates
+	job jobs role roles fund funds funding funded change changes`), "|"))
 
-// fitTerms are the words that would show a company uses the product's
-// technology or has its problem, from the workspace's keyword groups. Words
-// in the plan's search roles don't count: the post matched those by
-// construction.
-// ponytail: word match on keyword groups; embed and compare if wording varies too much.
-func fitTerms(bp database.BrandProfile, roles []string) []string {
-	var kg ai.KeywordGroups
-	_ = json.Unmarshal(bp.Keywords, &kg) // a bad blob just means no terms
-	skip := map[string]bool{}
-	for _, r := range roles {
-		for _, w := range fitWordRe.FindAllString(strings.ToLower(r), -1) {
-			skip[w] = true
-		}
-	}
-	seen := map[string]bool{}
-	var out []string
-	for _, group := range [][]string{kg.Brand, kg.Product, kg.Category, kg.Problem} {
-		for _, k := range group {
-			for _, w := range fitWordRe.FindAllString(strings.ToLower(k), -1) {
-				if len(w) < 3 || genericFitWords[w] || skip[w] || seen[w] {
-					continue
-				}
-				seen[w] = true
-				out = append(out, w)
-			}
-		}
-	}
-	return out
+// fitWords are what fitGap looks for, from the workspace's keyword groups.
+type fitWords struct {
+	core    []string // brand, product and category words: one is evidence
+	problem []string // problem-group words: minProblemHits are evidence
+	roles   []string // words of the plan's search roles: not evidence in a job title
 }
 
-// hasFitEvidence reports whether text names one of the terms. A term of 4+
-// letters also matches as a prefix ("postgres" in "PostgreSQL").
-func hasFitEvidence(text string, terms []string) bool {
-	words := fitWordRe.FindAllString(strings.ToLower(text), -1)
-	for _, t := range terms {
-		for _, w := range words {
-			if w == t || (len(t) >= 4 && strings.HasPrefix(w, t)) {
-				return true
+// fitTerms builds the fitWords for a workspace.
+// ponytail: word match on keyword groups; embed and compare if wording varies too much.
+func fitTerms(bp database.BrandProfile, roles []string) fitWords {
+	var kg ai.KeywordGroups
+	_ = json.Unmarshal(bp.Keywords, &kg) // a bad blob just means no terms
+	seen := map[string]bool{}
+	words := func(groups ...[]string) []string {
+		var out []string
+		for _, group := range groups {
+			for _, k := range group {
+				for _, w := range fitWordRe.FindAllString(strings.ToLower(k), -1) {
+					if len(w) < 3 || genericFitWords[w] || seen[w] {
+						continue
+					}
+					seen[w] = true
+					out = append(out, w)
+				}
 			}
+		}
+		return out
+	}
+	fw := fitWords{core: words(kg.Brand, kg.Product, kg.Category), problem: words(kg.Problem)}
+	for _, r := range roles {
+		fw.roles = append(fw.roles, fitWordRe.FindAllString(strings.ToLower(r), -1)...)
+	}
+	return fw
+}
+
+// sameWord: equal, or one is the other plus a plural or "ql" ending, so
+// "postgres" = "PostgreSQL" and "recruiter" = "recruiters", but "fund" is not
+// "funding" and "test" is not "testing".
+func sameWord(a, b string) bool {
+	if a == b {
+		return true
+	}
+	if len(a) > len(b) {
+		a, b = b, a
+	}
+	switch strings.TrimPrefix(b, a) {
+	case "s", "es", "ql":
+		return strings.HasPrefix(b, a)
+	}
+	return false
+}
+
+func anySameWord(w string, list []string) bool {
+	for _, x := range list {
+		if sameWord(w, x) {
+			return true
 		}
 	}
 	return false
 }
 
-// fitGap says why a confirmed hiring signal is not a lead, "" when it is.
-// The evidence is the job title and what the research found (not its hook,
-// which is written to connect the company to the product). With no terms
-// (no keyword groups) there is nothing to check against, so it stays a lead.
-func fitGap(job jobPost, brief *ai.ResearchBrief, terms []string) string {
-	if title := smartContractRe.ReplaceAllString(job.Title, ""); contractRoleRe.MatchString(title) {
-		return "it is a fixed-term or contract role, not a lasting team that would need the product"
+// countHits is how many of terms appear among words.
+func countHits(terms, words []string) int {
+	n := 0
+	for _, t := range terms {
+		if anySameWord(t, words) {
+			n++
+		}
 	}
-	if job.Title == "" || len(terms) == 0 { // a funding signal has no post to judge
+	return n
+}
+
+// contractRole reports a fixed-term or contract posting, from its title.
+func contractRole(title string) bool {
+	return contractRoleRe.MatchString(smartContractRe.ReplaceAllString(title, ""))
+}
+
+// fitGap says why a confirmed hiring signal is not a lead, "" when it is.
+// The evidence is the job title (minus the words it was searched for) and
+// what the research found (not its hook, which is written to connect the
+// company to the product). With no terms there is nothing to check against,
+// so it stays a lead.
+func fitGap(job jobPost, brief *ai.ResearchBrief, fw fitWords) string {
+	if job.Title == "" || len(fw.core)+len(fw.problem) == 0 { // a funding signal has no post to judge
 		return ""
 	}
-	text := []string{job.Title}
+	var words []string
+	for _, w := range fitWordRe.FindAllString(strings.ToLower(job.Title), -1) {
+		if !anySameWord(w, fw.roles) {
+			words = append(words, w)
+		}
+	}
 	if brief != nil {
-		text = append(text, brief.WhatTheyDo, brief.WhyNow)
+		text := []string{brief.WhatTheyDo, brief.WhyNow}
 		for _, f := range brief.Facts {
 			text = append(text, f.Text)
 		}
+		words = append(words, fitWordRe.FindAllString(strings.ToLower(strings.Join(text, " ")), -1)...)
 	}
-	if hasFitEvidence(strings.Join(text, " "), terms) {
+	if countHits(fw.core, words) > 0 || countHits(fw.problem, words) >= minProblemHits {
 		return ""
 	}
-	return "no sign in the job post or company research that they use " + orList(terms[:min(len(terms), 3)])
+	named := fw.core
+	if len(named) == 0 {
+		named = fw.problem
+	}
+	return "no sign in the job post or company research that they use " + orList(named[:min(len(named), 3)])
+}
+
+// hiringSignalScore is a confirmed signal's score: its fit, moved under the
+// lead line when fitGap found no evidence.
+func hiringSignalScore(f leadFit, notLead string, now time.Time) float64 {
+	s := hiringLeadScore(f, now)
+	if notLead != "" {
+		s -= noFitPenalty
+	}
+	return s
 }
 
 // signalWhy is the plan's reason for this post, without a founding-hire story

@@ -333,6 +333,14 @@ func (m *Monitor) scanHiring(ctx context.Context, wsID string) {
 		key := companyKey(job.Company)
 		pid := hiringPlatformID(job.Company, month)
 		sr := rep.source(job.Source)
+		if contractRole(job.Title) {
+			// A short contract is not a team that will need the product:
+			// skipped before any paid lookup. Not remembered, like a screened-out
+			// posting: the company's next real opening still counts.
+			tried++
+			rep.skip("contract_role", 1)
+			continue
+		}
 		// Size and website of the hiring company: the size gates the plan's
 		// market, the website is what the contact's employer is checked against.
 		// A source that already filtered by size is looked up all the same:
@@ -872,15 +880,12 @@ func (m *Monitor) insertHiringSignal(ctx context.Context, wsID, pid string, job 
 		if contact.Title != "" {
 			contactTitle = contact.Title
 		}
-		score = hiringLeadScore(leadFit{
+		score = hiringSignalScore(leadFit{
 			contact:  contactFit(contactTitle, plan.BuyerTitles, check.size, job.Title),
 			country:  countryMatch(jobCountry(job), locationCountry(contact.Location, false)),
 			sizeFits: check.size > 0 && (plan.MaxCompanySize == 0 || check.size <= plan.MaxCompanySize),
 			posted:   signalDate(job), email: check.email,
-		}, time.Now())
-		if check.notLead != "" {
-			score -= noFitPenalty
-		}
+		}, check.notLead, time.Now())
 		fmt.Fprintf(&b, "\n\nWho to contact: %s, %s at %s.", person.Name, contactTitle, job.Company)
 		b.WriteString(emailCaveat(check.email))
 		if check.notLead != "" {
