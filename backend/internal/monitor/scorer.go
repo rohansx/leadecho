@@ -74,6 +74,7 @@ func (m *Monitor) batchScoreMentions(ctx context.Context, wsID string, alerts []
 	// Stage 1: LLM spam/noise filter (cheap model via TaskFilter)
 	if m.llmRouter != nil {
 		bulk := bulkFilterPairs(m.keywordYield(ctx, wsID))
+		stories := m.marketStories(ctx, wsID, about)
 		keep := make([]bool, len(scoreable))
 		m.forEachConcurrent(ctx, len(scoreable), func(i int) {
 			a := scoreable[i]
@@ -81,12 +82,13 @@ func (m *Monitor) batchScoreMentions(ctx context.Context, wsID string, alerts []
 			if bulk[[2]string{a.Keyword, a.Platform}] { // many posts, no lead: the cheapest filter
 				fctx = llm.WithBulkFilter(ctx)
 			}
-			fr, err := m.llmRouter.FilterMention(fctx, wsID, a.Title, a.Content, a.Platform, about)
+			fr, err := m.llmRouter.FilterMention(fctx, wsID, a.Title, a.Content, a.Platform, about, stories)
 			if err != nil {
 				m.logger.Warn().Err(err).Str("mention_id", a.ID).Msg("scorer: stage1 filter failed, fail-open")
 				keep[i] = true
 				return
 			}
+			m.recordMarket(ctx, a, fr)
 			if !fr.Pass {
 				m.markStageFiltered(ctx, a, "stage1_spam_filter", fr.Reason)
 				return

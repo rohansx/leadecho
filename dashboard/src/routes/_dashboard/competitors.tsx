@@ -28,6 +28,8 @@ import {
   type CompetitorSource,
   type SourceKind,
 } from "@/lib/competitors-api";
+import { getMarket, MARKET_KEY, type MarketGroup } from "@/lib/market-api";
+import { platformName } from "@/lib/overview";
 
 export const Route = createFileRoute("/_dashboard/competitors")({
   component: CompetitorsPage,
@@ -386,10 +388,72 @@ function Suggestion({ name }: { name: string }) {
   );
 }
 
+function span(g: MarketGroup): string {
+  const a = shortDate(g.first_at), b = shortDate(g.last_at);
+  return a === b ? a : `${a} – ${b}`;
+}
+
+/** One group of market talk: a retold story or a competitor's posts. */
+function MarketCard({ group, story }: { group: MarketGroup; story: boolean }) {
+  const [open, setOpen] = useState(false);
+  const meta = [`${group.count} post${group.count === 1 ? "" : "s"}`, story && group.platforms?.map(platformName).join(", "), span(group)].filter(Boolean).join(" · ");
+  return (
+    <article className="rounded-xl border border-border bg-card p-4">
+      <h4 className="text-sm font-medium leading-snug">{group.name}</h4>
+      <p className="mt-0.5 text-xs text-muted-foreground">{meta}</p>
+      {story && <p className="mt-2 text-sm text-foreground-soft">A good moment to post your own take.</p>}
+      <button
+        type="button"
+        className="mt-2 inline-flex items-center gap-1 text-xs text-primary-ink underline-offset-2 hover:underline"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+      >
+        {open ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
+        {open ? "Hide posts" : story ? "See posts" : "What they said"}
+      </button>
+      {open && (
+        <ul className="mt-2 space-y-2">
+          {group.posts.map((p) => (
+            <li key={p.mention_id} className="text-sm">
+              <p className="line-clamp-3 text-foreground-soft">{p.text}</p>
+              <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+                <span>
+                  {platformName(p.platform)}, {shortDate(p.at)}
+                </span>
+                {isHttp(p.url) && (
+                  <a href={p.url} target="_blank" rel="noreferrer noopener" className="inline-flex items-center gap-1 hover:text-foreground">
+                    Open <ExternalLink className="h-3 w-3" />
+                  </a>
+                )}
+              </p>
+            </li>
+          ))}
+        </ul>
+      )}
+    </article>
+  );
+}
+
+function MarketSection({ title, hint, groups, story }: { title: string; hint: string; groups: MarketGroup[]; story: boolean }) {
+  if (groups.length === 0) return null;
+  return (
+    <section aria-label={title}>
+      <Text as="h3" className="text-sm font-medium text-muted-foreground">{title}</Text>
+      <p className="mt-1 text-xs text-muted-foreground">{hint}</p>
+      <div className="mt-3 grid gap-3 sm:grid-cols-2">
+        {groups.map((g) => (
+          <MarketCard key={g.name} group={g} story={story} />
+        ))}
+      </div>
+    </section>
+  );
+}
+
 function CompetitorsPage() {
   const qc = useQueryClient();
   const [adding, setAdding] = useState(false);
   const list = useQuery({ queryKey: COMPETITORS_KEY, queryFn: getCompetitors });
+  const market = useQuery({ queryKey: MARKET_KEY, queryFn: getMarket });
   const find = useMutation({ mutationFn: findCompetitors, onSettled: () => qc.invalidateQueries({ queryKey: COMPETITORS_KEY }) });
   const d = list.data;
   const full = !!d && d.data.length >= d.limit;
@@ -443,6 +507,23 @@ function CompetitorsPage() {
             <CompetitorCard key={c.id} competitor={c} />
           ))}
         </section>
+      )}
+
+      {market.data && (
+        <>
+          <MarketSection
+            title="Stories people are sharing"
+            hint={`News that keeps getting reposted in your market, last ${market.data.window_days} days.`}
+            groups={market.data.stories}
+            story
+          />
+          <MarketSection
+            title="What competitors are saying"
+            hint="Others selling what you sell, promoting themselves in your keywords."
+            groups={market.data.competitors}
+            story={false}
+          />
+        </>
       )}
 
       {d && d.unresolved.length > 0 && (

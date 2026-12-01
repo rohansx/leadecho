@@ -30,7 +30,7 @@ type fakeScorer struct {
 	onCall     func(n int32)
 }
 
-func (f *fakeScorer) FilterMention(_ context.Context, _, _, content, _, _ string) (*ai.FilterResult, error) {
+func (f *fakeScorer) FilterMention(_ context.Context, _, _, content, _, _ string, _ []string) (*ai.FilterResult, error) {
 	return &ai.FilterResult{Pass: !strings.Contains(content, "spamme"), Reason: "noise"}, nil
 }
 
