@@ -3,6 +3,8 @@ package monitor
 import (
 	"regexp"
 	"strings"
+
+	"leadecho/internal/database"
 )
 
 // Source search quality: HN's search matches loose words and Dev.to only
@@ -154,8 +156,53 @@ func devtoTag(term string) string {
 	return extractFirstWord(term)
 }
 
-// devtoRelevant keeps a Dev.to article only when it carries the keyword's
-// anchor words (anchorsPresent).
+// keywordWords are the keyword's meaningful words: lowercased, 3+ letters,
+// trimmed of punctuation.
+func keywordWords(term string) []string {
+	var out []string
+	for _, w := range strings.Fields(strings.ToLower(term)) {
+		w = strings.Trim(w, ".,;:!?\"'()[]{}")
+		if len(w) >= 3 && !(w == "how" || w == "the" || w == "and" || w == "for" || w == "you") {
+			out = append(out, w)
+		}
+	}
+	return out
+}
+
+// devtoRelevant keeps a Dev.to article only when it mentions at least two of
+// the keyword's words (all of them for a shorter keyword). Words match on
+// their first five letters, so "market" counts for "marketing".
+// Not anchorsPresent: that dropped 60 of 68 real Dev.to leads (replay, 2026-12).
 func devtoRelevant(content, term string) bool {
-	return anchorsPresent(content, term)
+	words := keywordWords(term)
+	if len(words) == 0 {
+		return true
+	}
+	need := min(2, len(words))
+	lower := strings.ToLower(content)
+	hits := 0
+	for _, w := range words {
+		stem := w[:min(len(w), 5)]
+		if strings.Contains(lower, stem) {
+			hits++
+		}
+	}
+	return hits >= need
+}
+
+// anchorPlatforms are the sources whose keyword results must carry the
+// keyword's anchor words. A replay over 319 real leads (score >= 7, 45 days)
+// showed the check would drop real askers elsewhere, who paraphrase the
+// keyword: reddit 57/190, devto 60/68, hackernews 15/34, indiehackers 8/8,
+// but linkedin 1/4 and twitter 0/15. Bluesky searches like X.
+var anchorPlatforms = map[string]bool{
+	string(database.PlatformTypeTwitter): true, string(database.PlatformTypeLinkedin): true, string(database.PlatformTypeBluesky): true,
+}
+
+// missingAnchors reports whether a keyword-found post on an anchor platform
+// lacks the keyword's anchor words. Brand keywords have their own rule
+// (brand.missing); posts without a keyword (hiring, prospect) are labels.
+func missingAnchors(p database.CreateMentionParams, keyword string, b brand) bool {
+	return p.KeywordID.Valid && anchorPlatforms[p.Platform] && !b.in(keyword) &&
+		!anchorsPresent(p.Title.String+" "+p.Content, keyword)
 }

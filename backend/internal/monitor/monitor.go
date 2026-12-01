@@ -442,11 +442,9 @@ func (m *Monitor) insertMentionErr(ctx context.Context, p database.CreateMention
 	if p.KeywordID.Valid && brandFrom(ctx).missing(keyword, p.Title.String+" "+p.Content+" "+p.AuthorUsername.String+" "+p.Url) {
 		return nil, nil
 	}
-	// A keyword's result that lacks the keyword's distinctive words is a loose
-	// search match, not stored. Brand keywords have the rule above; Exa is a
-	// semantic search, so it matches meaning rather than words.
-	if p.KeywordID.Valid && p.Platform != string(database.PlatformTypeExa) && !brandFrom(ctx).in(keyword) &&
-		!anchorsPresent(p.Title.String+" "+p.Content, keyword) {
+	// An X / LinkedIn / Bluesky result that lacks the keyword's distinctive
+	// words is a loose search match, not stored (missingAnchors).
+	if missingAnchors(p, keyword, brandFrom(ctx)) {
 		m.logger.Debug().Str("keyword", keyword).Str("platform", p.Platform).Str("url", p.Url).Msg("monitor: dropped post without the keyword's anchor words")
 		return nil, nil
 	}

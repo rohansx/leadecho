@@ -1,6 +1,12 @@
 package monitor
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/jackc/pgx/v5/pgtype"
+
+	"leadecho/internal/database"
+)
 
 // Dogfood audit 2026-11-28: HN search matched loose words ("Ask HN how to
 // get users" returned launches, 87k hits unquoted vs 72 as a phrase) and
@@ -51,13 +57,13 @@ func TestDevToTagIsTheSpecificWord(t *testing.T) {
 	}
 }
 
-func TestDevToRelevantNeedsTheAnchorWords(t *testing.T) {
+func TestDevToRelevantNeedsTwoKeywordWords(t *testing.T) {
 	kw := "marketing on reddit without getting banned"
 	if devtoRelevant("10 email marketing tips for 2027", kw) {
 		t.Error("a generic marketing post (one word) was kept")
 	}
-	if !devtoRelevant("How I market my app on Reddit without getting banned", kw) {
-		t.Error("a Reddit marketing post (reddit, banned) was dropped")
+	if !devtoRelevant("How I market my app on Reddit without spamming", kw) {
+		t.Error("a Reddit marketing post (market~marketing, reddit, without) was dropped")
 	}
 	if !devtoRelevant("Syften is too noisy for me", "Syften") {
 		t.Error("a one-word keyword needs only that word")
@@ -97,5 +103,41 @@ func TestAnchorsPresent(t *testing.T) {
 		if got := anchorsPresent(c.text, c.term); got != c.want {
 			t.Errorf("anchorsPresent(%q, %q) = %v, want %v", c.text, c.term, got, c.want)
 		}
+	}
+}
+
+// Only X, LinkedIn and Bluesky results need the anchor words: on Reddit, HN,
+// Indie Hackers and Dev.to real askers paraphrase the keyword.
+func TestMissingAnchorsOnlyOnLooseSearchPlatforms(t *testing.T) {
+	kw := "fivetran too expensive"
+	gpu := "GPUs are too expensive right now"
+	post := func(platform string, keyword bool) database.CreateMentionParams {
+		p := database.CreateMentionParams{Platform: platform, Content: gpu}
+		if keyword {
+			p.KeywordID = pgtype.UUID{Valid: true}
+		}
+		return p
+	}
+	for _, c := range []struct {
+		platform string
+		keyword  bool
+		want     bool
+	}{
+		{"twitter", true, true}, {"linkedin", true, true}, {"bluesky", true, true},
+		{"reddit", true, false}, {"hackernews", true, false}, {"devto", true, false},
+		{"indiehackers", true, false}, {"exa", true, false},
+		{"twitter", false, false}, // hiring / prospect label, not a keyword
+	} {
+		if got := missingAnchors(post(c.platform, c.keyword), kw, brand{}); got != c.want {
+			t.Errorf("%s (keyword %v): missingAnchors = %v, want %v", c.platform, c.keyword, got, c.want)
+		}
+	}
+	x := post("twitter", true)
+	x.Content = "Fivetran is getting too expensive for us"
+	if missingAnchors(x, kw, brand{}) {
+		t.Error("an X post naming Fivetran was dropped")
+	}
+	if missingAnchors(post("twitter", true), "Utkrusht pricing", newBrand("Utkrusht", "")) {
+		t.Error("a brand keyword went through the anchor check (brand.missing handles it)")
 	}
 }
