@@ -39,7 +39,7 @@ func (f *fakeIdP) DeleteUserRetry(_ context.Context, id string) error {
 }
 
 // With Keycloak: the temp account's Keycloak user is deleted and the claimant
-// goes straight to the inbox (they sign in through Keycloak from then on).
+// goes straight to the overview (they sign in through Keycloak from then on).
 func TestClaimRedeemWithKeycloakDeletesPlaceholderUser(t *testing.T) {
 	l, _ := lobbyStub(t, http.StatusOK)
 	idp := &fakeIdP{}
@@ -48,7 +48,7 @@ func TestClaimRedeemWithKeycloakDeletesPlaceholderUser(t *testing.T) {
 
 	w := redeem(h)
 
-	if w.Header().Get("Location") != "http://app.test/inbox" {
+	if w.Header().Get("Location") != "http://app.test/overview" {
 		t.Fatalf("redirect %q", w.Header().Get("Location"))
 	}
 	if len(idp.deleted) != 1 || idp.deleted[0] != "kc-user-1" {

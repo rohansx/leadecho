@@ -21,7 +21,7 @@ function AuthLayout() {
   }
 
   if (user) {
-    return <Navigate to="/inbox" />;
+    return <Navigate to="/overview" />;
   }
 
   return (

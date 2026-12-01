@@ -237,7 +237,7 @@ func (h *OAuthHandler) Callback(w http.ResponseWriter, r *http.Request) {
 	if created {
 		go h.core.mail.welcome(context.Background(), user.Name, user.Email)
 	}
-	next := "/inbox"
+	next := "/overview" // what is happening and what to do; leads are one click away
 	if created && (invite == nil || !invite.joined) {
 		next = "/onboarding" // a new workspace; an invitee joins one that's set up
 	}
