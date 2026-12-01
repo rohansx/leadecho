@@ -441,6 +441,11 @@ func scoreStage1Rules(title, content string) bool {
 	if utf8.RuneCountInString(text) < minRulesText {
 		return false
 	}
+	// A bare link (an X Article arrives as just its URL) has nothing to judge:
+	// don't pay the AI filter to drop it.
+	if !strings.ContainsAny(text, " \t\n") && strings.HasPrefix(text, "http") {
+		return false
+	}
 
 	lower := strings.ToLower(text)
 
