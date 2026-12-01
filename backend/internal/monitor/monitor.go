@@ -442,6 +442,12 @@ func (m *Monitor) insertMentionErr(ctx context.Context, p database.CreateMention
 	if p.KeywordID.Valid && brandFrom(ctx).missing(keyword, p.Title.String+" "+p.Content+" "+p.AuthorUsername.String+" "+p.Url) {
 		return nil, nil
 	}
+	// An X / LinkedIn / Bluesky result that lacks the keyword's distinctive
+	// words is a loose search match, not stored (missingAnchors).
+	if missingAnchors(p, keyword, brandFrom(ctx)) {
+		m.logger.Debug().Str("keyword", keyword).Str("platform", p.Platform).Str("url", p.Url).Msg("monitor: dropped post without the keyword's anchor words")
+		return nil, nil
+	}
 	if m.isMuted(ctx, p) { // sources: mute lists
 		return nil, nil
 	}
