@@ -226,8 +226,11 @@ func (m *Monitor) crawlRedditTreg(ctx context.Context, wsID string, kw database.
 	return m.crawlTreg(ctx, wsID, kw, tregRedditTool, body, tregRedditParams)
 }
 
-// redditViaTreg: the official Reddit API (free) wins when configured; else
-// treg, ahead of the unauthenticated public crawler.
+// redditViaTreg: treg searches Reddit whenever it is configured. Reddit's API
+// keys, if also set, then only read subreddit rules (reddit_rules.go): the
+// API is free for non-commercial use only, and treg's sitewide search finds
+// posts outside the listed subreddits. Without treg (self-hosted), the
+// public crawler uses the keys.
 func (m *Monitor) redditViaTreg() bool {
-	return m.treg.Enabled() && m.sources().RedditOAuth == nil
+	return m.treg.Enabled()
 }

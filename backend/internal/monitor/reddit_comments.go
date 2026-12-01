@@ -86,7 +86,8 @@ type redditCommentListing struct {
 func (m *Monitor) fetchSubredditComments(ctx context.Context, base, sub string) ([]redditComment, error) {
 	var listing redditCommentListing
 	var err error
-	if o := m.sources().RedditOAuth; o != nil {
+	// With treg on, Reddit's API keys are for rules only (see redditViaTreg).
+	if o := m.sources().RedditOAuth; o != nil && !m.treg.Enabled() {
 		err = o.getJSON(ctx, m.sources().Client, fmt.Sprintf("/r/%s/comments?limit=100", sub), &listing)
 	} else {
 		err = fetchPublicJSON(ctx, fmt.Sprintf("%s/r/%s/comments.json?limit=100", base, sub), &listing)

@@ -353,8 +353,8 @@ func (m *Monitor) crawlKeyword(ctx context.Context, wsID string, akw database.Li
 			if m.redditCommentsEnabled {
 				alerts = append(alerts, m.crawlRedditComments(ctx, wsID, akw)...)
 			}
-			// Hosted treg search unless official Reddit OAuth is set; then
-			// the public crawler (OAuth-aware).
+			// Hosted treg search when configured; else the public crawler
+			// (OAuth-aware).
 			if m.redditViaTreg() {
 				if tregAlerts, ok := m.crawlRedditTreg(ctx, wsID, akw); ok {
 					alerts = append(alerts, tregAlerts...)

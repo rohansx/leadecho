@@ -30,6 +30,17 @@ export function SubredditRulesBox({ rules, warnings }: { rules: CommunityRules; 
           {w.message}
         </p>
       ))}
+      {!rules.available ? (
+        // Rules could not be read: a quiet link, not a warning on every post.
+        <a
+          href={rules.rules_url}
+          target="_blank"
+          rel="noreferrer"
+          className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground underline-offset-2 hover:underline"
+        >
+          Read r/{rules.subreddit} rules <ExternalLink className="h-3 w-3" />
+        </a>
+      ) : (
       <div className="rounded-lg border border-border px-3 py-2 text-xs space-y-1.5">
         <div className="flex items-center justify-between gap-2">
           <span className="font-medium">r/{rules.subreddit} rules</span>
@@ -42,9 +53,6 @@ export function SubredditRulesBox({ rules, warnings }: { rules: CommunityRules; 
             Full rules <ExternalLink className="h-3 w-3" />
           </a>
         </div>
-        {!rules.available && (
-          <p className="text-muted-foreground">Could not load this subreddit's rules. Read them before posting.</p>
-        )}
         {facts.length > 0 && (
           <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5">
             {facts.map(([k, v]) => (
@@ -63,6 +71,7 @@ export function SubredditRulesBox({ rules, warnings }: { rules: CommunityRules; 
           </ul>
         )}
       </div>
+      )}
     </div>
   );
 }
