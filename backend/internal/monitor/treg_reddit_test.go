@@ -78,8 +78,8 @@ func TestCrawlRedditTregRequest(t *testing.T) {
 	}
 }
 
-// Official Reddit OAuth (free) wins over treg; treg wins over the
-// unauthenticated public crawler.
+// treg wins whenever configured, even with Reddit OAuth keys set (those are
+// for subreddit rules only); without treg, the public crawler.
 func TestRedditViaTreg(t *testing.T) {
 	off := &Monitor{logger: zerolog.Nop(), public: &PublicSources{}}
 	if off.redditViaTreg() {
@@ -91,7 +91,7 @@ func TestRedditViaTreg(t *testing.T) {
 		t.Error("treg enabled, no OAuth: must use treg")
 	}
 	on.public = &PublicSources{RedditOAuth: &RedditOAuth{}}
-	if on.redditViaTreg() {
-		t.Error("Reddit OAuth configured: must prefer the free official API")
+	if !on.redditViaTreg() {
+		t.Error("Reddit OAuth configured: posts still come from treg (keys are for rules)")
 	}
 }
