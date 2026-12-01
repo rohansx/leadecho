@@ -42,6 +42,11 @@ func TestScoreStage1Rules(t *testing.T) {
 		// Real posts the old 50-character body check dropped unread.
 		{"question in the title, empty body", "Anyone switched from Plaud to Wispr Flow?", "", true},
 		{"short question, no title", "", "Does anyone use dictation on a Mac?", true},
+		// X Articles arrive as the bare link: nothing to judge (27% of one workspace's X posts).
+		{"bare link only", "", "https://x.com/i/article/2127470099456004096", false},
+		{"bare link, padded", " ", "  https://x.com/i/article/2127470099456004096\n", false},
+		{"link with words", "", "Is this a good fund? https://x.com/i/article/2127470099456004096", true},
+		{"link post with a title", "Which mutual fund for my goals?", "https://example.com/post", true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
