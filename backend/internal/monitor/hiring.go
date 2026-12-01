@@ -312,6 +312,7 @@ func (m *Monitor) scanHiring(ctx context.Context, wsID string) {
 	jobs, overShare := limitFunded(jobs, fundedShare(dailyCap))
 	rep.skip("funded_over_share", len(overShare))
 	minSize := st.Plan.MinSize()
+	terms := fitTerms(bp, st.Plan.Roles)
 	tried := 0 // companies the loop finished with; the rest are reported as not reached
 	stop := func(why string) { rep.Stopped = why }
 	for _, job := range jobs {
@@ -332,6 +333,14 @@ func (m *Monitor) scanHiring(ctx context.Context, wsID string) {
 		key := companyKey(job.Company)
 		pid := hiringPlatformID(job.Company, month)
 		sr := rep.source(job.Source)
+		if contractRole(job.Title) {
+			// A short contract is not a team that will need the product:
+			// skipped before any paid lookup. Not remembered, like a screened-out
+			// posting: the company's next real opening still counts.
+			tried++
+			rep.skip("contract_role", 1)
+			continue
+		}
 		// Size and website of the hiring company: the size gates the plan's
 		// market, the website is what the contact's employer is checked against.
 		// A source that already filtered by size is looked up all the same:
@@ -440,6 +449,9 @@ func (m *Monitor) scanHiring(ctx context.Context, wsID string) {
 			remember(key) // the archived row only dedups this month; this verdict does not change
 			ruledOut = true
 		}
+		if check.confirmed {
+			check.notLead = fitGap(job, brief, terms)
+		}
 		mentionID := m.insertHiringSignal(ctx, wsID, pid, job, person, st.Plan, check, contact, brief)
 		if mentionID == "" {
 			m.refundResearch(ctx, wsID, brief) // nothing was stored, so nothing is charged
@@ -450,6 +462,8 @@ func (m *Monitor) scanHiring(ctx context.Context, wsID string) {
 		created++
 		sr.Stored++
 		switch {
+		case check.confirmed && check.notLead != "":
+			rep.skip("no_fit_evidence", 1)
 		case check.confirmed:
 			confirmed++
 			sr.Leads++
@@ -460,7 +474,7 @@ func (m *Monitor) scanHiring(ctx context.Context, wsID string) {
 		default:
 			rep.skip("contact_unconfirmed", 1)
 		}
-		if check.confirmed {
+		if check.confirmed && check.notLead == "" {
 			m.draftOutreach(ctx, wsID, mentionID, ai.Outreach{
 				Product: bp.Product, Overview: bp.Overview, Positioning: bp.Positioning,
 				ContactName: person.Name, ContactTitle: person.Title, Company: job.Company, JobTitle: job.Title,
@@ -791,6 +805,9 @@ type contactCheck struct {
 	mismatch string
 	size     int    // confirmed: the company's size, 0 = unknown
 	email    string // confirmed: emailLabel of the contact's address
+	// notLead: confirmed, but nothing shows the company fits (fitGap), so it
+	// is scored under the lead line and gets no lead row. "" = a lead.
+	notLead string
 }
 
 // confirmContact decides whether a signal is a lead. People search and job
@@ -863,20 +880,24 @@ func (m *Monitor) insertHiringSignal(ctx context.Context, wsID, pid string, job 
 		if contact.Title != "" {
 			contactTitle = contact.Title
 		}
-		score = hiringLeadScore(leadFit{
+		score = hiringSignalScore(leadFit{
 			contact:  contactFit(contactTitle, plan.BuyerTitles, check.size, job.Title),
 			country:  countryMatch(jobCountry(job), locationCountry(contact.Location, false)),
 			sizeFits: check.size > 0 && (plan.MaxCompanySize == 0 || check.size <= plan.MaxCompanySize),
 			posted:   signalDate(job), email: check.email,
-		}, time.Now())
+		}, check.notLead, time.Now())
 		fmt.Fprintf(&b, "\n\nWho to contact: %s, %s at %s.", person.Name, contactTitle, job.Company)
 		b.WriteString(emailCaveat(check.email))
+		if check.notLead != "" {
+			fmt.Fprintf(&b, "\n\nNot a lead: %s.", check.notLead)
+		}
 	} else {
 		fmt.Fprintf(&b, "\n\nNot confirmed as a lead: %s.", check.reason)
 	}
 	b.WriteString(researchNote(brief))
-	if plan.Why != "" {
-		b.WriteString("\n\nWhy this is a signal: " + plan.Why)
+	why := signalWhy(plan.Why, job.Title)
+	if why != "" {
+		b.WriteString("\n\nWhy this is a signal: " + why)
 	}
 
 	var created pgtype.Timestamptz
@@ -904,9 +925,12 @@ func (m *Monitor) insertHiringSignal(ctx context.Context, wsID, pid string, job 
 	if kind == "funding" {
 		event = "Company just raised " + job.Funding.headline() + ", and newly funded companies hire within weeks"
 	}
-	reasoning := event + ". " + plan.Why
-	if !check.confirmed {
+	reasoning := strings.TrimSpace(event + ". " + why)
+	switch {
+	case !check.confirmed:
 		reasoning = event + ", but the contact is not confirmed: " + check.reason + "."
+	case check.notLead != "":
+		reasoning = event + ", but not a lead: " + check.notLead + "."
 	}
 	res := &ai.ClassifyResult{
 		Intent: string(database.IntentTypeBuySignal), RelevanceScore: score, ConversionProbability: 0.3,
@@ -925,7 +949,7 @@ func (m *Monitor) insertHiringSignal(ctx context.Context, wsID, pid string, job 
 		return alert.ID
 	}
 	m.storeIntentTags(ctx, wsID, alert.ID, res)
-	if check.confirmed {
+	if check.confirmed && check.notLead == "" {
 		m.createCompanyLead(ctx, *alert, companyLead{company: job.Company, person: person, contact: contact,
 			tag: kind + "-signal", source: job.Source, email: check.email, score: score, intent: database.IntentTypeBuySignal})
 	}
