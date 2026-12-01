@@ -315,14 +315,14 @@ func (r *Router) ClassifyIntent(ctx context.Context, workspaceID, title, content
 	return out, err
 }
 
-func (r *Router) FilterMention(ctx context.Context, workspaceID, title, content, platform, about string) (*ai.FilterResult, error) {
+func (r *Router) FilterMention(ctx context.Context, workspaceID, title, content, platform, about string, stories []string) (*ai.FilterResult, error) {
 	var out *ai.FilterResult
 	task := TaskFilter
 	if bulk, _ := ctx.Value(bulkFilterKey{}).(bool); bulk {
 		task = TaskFilterBulk
 	}
 	err := r.withChatProvider(ctx, workspaceID, task, func(p ai.Provider) error {
-		res, err := ai.FilterMention(ctx, p, title, content, platform, about)
+		res, err := ai.FilterMention(ctx, p, title, content, platform, about, stories)
 		out = res
 		return err
 	})
