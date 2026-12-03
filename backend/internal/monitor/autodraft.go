@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"leadecho/internal/ai"
+	"leadecho/internal/database"
 )
 
 // Auto-drafts: a strong post lead used to wait for someone to click "Draft
@@ -29,9 +30,11 @@ func autoDraftable(r *ai.ClassifyResult, leadMin float64) bool {
 }
 
 // autoDraft drafts the reply for a post that was just scored (or re-scored)
-// as a strong lead. Best effort: the lead stands without it.
+// as a strong lead. Best effort: the lead stands without it. Never on Hacker
+// News: its moderators kill comments that read as AI-written, so a draft
+// there is only drafted when the customer asks for one.
 func (m *Monitor) autoDraft(ctx context.Context, a mentionAlert, r *ai.ClassifyResult, leadMin float64) {
-	if m.autoDrafter == nil || !autoDraftable(r, leadMin) {
+	if m.autoDrafter == nil || a.Platform == string(database.PlatformTypeHackernews) || !autoDraftable(r, leadMin) {
 		return
 	}
 	drafted, err := m.autoDrafter.AutoDraft(ctx, a.WorkspaceID, a.ID)
