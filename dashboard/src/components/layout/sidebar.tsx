@@ -88,8 +88,8 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
       {open && <div className="fixed inset-0 z-40 bg-black/40 md:hidden" onClick={onClose} aria-hidden="true" />}
     <aside
       className={cn(
-        "flex w-[var(--sidebar-width)] shrink-0 flex-col border-r border-border bg-card",
-        "fixed inset-y-0 left-0 z-50 transition-transform duration-200 md:static md:z-auto md:translate-x-0 md:bg-card/60",
+        "app-pane flex w-[var(--sidebar-width)] shrink-0 flex-col border-r border-border bg-card",
+        "fixed inset-y-0 left-0 z-50 transition-transform duration-200 md:static md:z-auto md:translate-x-0",
         open ? "translate-x-0 shadow-lg" : "-translate-x-full",
       )}
       aria-label="Main navigation"

@@ -146,7 +146,7 @@ export function ThreadDemo() {
             It reads the whole conversation, marks the sentence where someone describes your problem, and scores how
             ready they are to buy. Pick a community to see it work.
           </p>
-          <div role="tablist" aria-label="Sample threads" className="mt-8 inline-flex rounded-full border border-border bg-background p-1">
+          <div role="tablist" aria-label="Sample threads" className="mkt-glass-btn mt-8 inline-flex rounded-full p-1">
             {threads.map((t, n) => (
               <button
                 key={t.tab}

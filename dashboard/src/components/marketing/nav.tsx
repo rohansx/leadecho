@@ -57,7 +57,7 @@ export function MarketingNav() {
           </Link>
           <Link
             to="/register"
-            className="inline-flex h-9 items-center rounded-full border border-border px-4 text-[14px] font-semibold transition-colors hover:bg-accent"
+            className="mkt-glass-btn inline-flex h-9 items-center rounded-full px-4 text-[14px] font-semibold transition-colors"
           >
             Start free trial
           </Link>
