@@ -30,7 +30,7 @@ export function H2({ children, className }: { children: ReactNode; className?: s
   return (
     <h2
       className={cn(
-        "text-[clamp(2.1rem,4vw,3.1rem)] leading-[1.04] font-semibold tracking-[-0.035em] text-balance [font-stretch:92%]",
+        "text-[clamp(2.1rem,4vw,3.1rem)] leading-[1.08] font-medium tracking-[-0.03em] text-balance",
         className,
       )}
     >

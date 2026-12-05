@@ -40,7 +40,7 @@ export function TerminalInstall() {
             <span className="size-1.5 rounded-full bg-white/40" aria-hidden="true" />
             Self-host
           </p>
-          <h2 className="mt-4 text-[clamp(2.1rem,4vw,3.1rem)] leading-[1.04] font-semibold tracking-[-0.035em] text-balance [font-stretch:92%]">
+          <h2 className="mt-4 text-[clamp(2.1rem,4vw,3.1rem)] leading-[1.08] font-medium tracking-[-0.03em] text-balance">
             Run the whole thing on your own servers.
           </h2>
           <p className="mt-5 max-w-md text-white/65">

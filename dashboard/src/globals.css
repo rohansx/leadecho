@@ -111,7 +111,7 @@
   --hairline-edge: #a1a1a9;
   --hairline-mid: #c8c8cd;
   --hairline-lo: #e6e6e8;
-  font-family: var(--font-sans); /* Geist for body and UI; Instrument Sans only on the big headlines below */
+  font-family: var(--font-sans); /* Inter everywhere; headlines use its display cut (optical sizing) */
   font-size: 17px;
   line-height: 1.6;
 }
@@ -276,7 +276,7 @@
   --radius-lg: 0.625rem;
   --radius-xl: 0.875rem;
   --radius-2xl: 1.125rem;
-  --font-inst: "Instrument Sans", "Geist", system-ui, sans-serif;
+  --font-inst: "Inter", system-ui, sans-serif;
   --color-primary-bg: var(--primary-bg);
   --color-primary-fg: var(--primary-fg);
   --color-chip-bg: var(--chip-bg);
@@ -284,8 +284,8 @@
   --color-dot: var(--dot);
   --color-band: var(--band);
   --color-marker: var(--marker);
-  --font-head: "Geist", "Inter", system-ui, sans-serif;
-  --font-sans: "Geist", "Inter", system-ui, sans-serif;
+  --font-head: "Inter", system-ui, sans-serif;
+  --font-sans: "Inter", system-ui, sans-serif;
   --font-serif: "Instrument Serif", Georgia, serif;
   --font-mono: "Geist Mono", "JetBrains Mono", monospace;
 
@@ -325,6 +325,7 @@
 }
 
 body {
+  font-optical-sizing: auto; /* Inter's display cut on big headlines */
   background-color: var(--background);
   color: var(--foreground);
   font-family: var(--font-sans);
