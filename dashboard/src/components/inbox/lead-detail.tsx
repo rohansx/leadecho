@@ -457,6 +457,11 @@ function OverviewTab({
                   {communityRules && draft.reply.status === "draft" && (
                     <SubredditRulesBox rules={communityRules} warnings={ruleReply?.rule_warnings} />
                   )}
+                  {mention.platform === "hackernews" && draft.reply.status === "draft" && (
+                    <p className="text-xs text-muted-foreground">
+                      HN removes comments that read as AI-written. Use this as notes and write the reply yourself.
+                    </p>
+                  )}
                   <p className="text-sm leading-relaxed whitespace-pre-wrap">{replyBody}</p>
 
                   {draft.reply.status === "draft" && (

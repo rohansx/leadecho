@@ -53,3 +53,23 @@ func TestAutoDraftOnlyAsksForBuyerLeads(t *testing.T) {
 		t.Fatalf("drafted for %v, want only the buyer lead", d.calls)
 	}
 }
+
+func TestAutoDraftSkipsHackerNews(t *testing.T) {
+	lead := &ai.ClassifyResult{RelevanceScore: 8.5, Intent: "recommendation_ask", AuthorRole: "buyer"}
+	for _, c := range []struct {
+		platform string
+		want     int
+	}{
+		{"hackernews", 0},
+		{"reddit", 1},
+		{"", 1},
+	} {
+		d := &countingDrafter{}
+		m := &Monitor{logger: zerolog.Nop()}
+		m.SetAutoDrafter(d)
+		m.autoDraft(context.Background(), mentionAlert{ID: "lead", Platform: c.platform}, lead, leadScoreThreshold)
+		if len(d.calls) != c.want {
+			t.Errorf("%q: drafted %d times, want %d", c.platform, len(d.calls), c.want)
+		}
+	}
+}
