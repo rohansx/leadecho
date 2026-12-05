@@ -11,7 +11,7 @@ export function FinalCta() {
     <section className="border-t border-border">
       <div className={cn(container, "grid gap-10 py-16 sm:py-20 lg:grid-cols-[1.1fr_1fr] lg:items-center lg:gap-16 [&>*]:min-w-0")}>
         <Reveal>
-          <h2 className="text-[clamp(2.5rem,5.4vw,4.2rem)] leading-[0.98] font-semibold tracking-[-0.045em] text-balance [font-stretch:90%]">
+          <h2 className="text-[clamp(2.5rem,5.4vw,4.2rem)] leading-[1.04] font-medium tracking-[-0.035em] text-balance">
             Someone is describing your problem in public right now.
           </h2>
           <p className="mt-6 max-w-md text-[18px] text-foreground-soft">

@@ -132,7 +132,7 @@ export function Hero() {
             <span className="mkt-live size-2 rounded-full bg-foreground" aria-hidden="true" />
             Listening on Reddit, HN, X and more, open source
           </p>
-          <h1 className="mt-7 text-[clamp(2.9rem,6.2vw,5rem)] leading-[0.96] font-semibold tracking-[-0.045em] text-balance [font-stretch:90%]">
+          <h1 className="mt-7 text-[clamp(2.9rem,6.2vw,5rem)] leading-[1.02] font-medium tracking-[-0.035em] text-balance">
             Find the people already asking for what you sell.
           </h1>
           <p className="mt-6 max-w-[33rem] text-[18px] leading-relaxed text-foreground-soft">
