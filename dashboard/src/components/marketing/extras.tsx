@@ -18,9 +18,9 @@ export function Extras() {
         <Eyebrow>Also included</Eyebrow>
         <H2 className="mt-4">The rest of the loop, built in. Even on the free plan.</H2>
       </Reveal>
-      <div className="mt-12 grid gap-px overflow-hidden rounded-[24px] border border-border bg-border sm:grid-cols-2 lg:grid-cols-3">
+      <div className="mkt-glass mkt-cells mt-12 grid overflow-hidden rounded-[24px] border border-border sm:grid-cols-2 lg:grid-cols-3">
         {extras.map(({ Icon, title, desc }, i) => (
-          <Reveal key={title} delay={(i % 3) * 0.06} className="bg-card p-7">
+          <Reveal key={title} delay={(i % 3) * 0.06} className="p-7">
             <Icon className="size-5 text-foreground" aria-hidden="true" />
             <h3 className="mt-6 text-[17px] font-semibold tracking-[-0.01em]">{title}</h3>
             <p className="mt-1.5 text-[15px] text-foreground-soft">{desc}</p>

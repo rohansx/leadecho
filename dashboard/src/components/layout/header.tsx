@@ -24,7 +24,7 @@ export function Header({ onMenu }: HeaderProps) {
   const newCount = queueCounts?.queues.find((q) => q.queue === INBOX_QUEUES.ACTION_REQUIRED)?.count ?? 0;
 
   return (
-    <header className="flex h-[var(--header-height)] shrink-0 items-center gap-4 border-b border-border bg-background/80 px-3 backdrop-blur md:px-5">
+    <header className="flex h-[var(--header-height)] shrink-0 items-center gap-4 app-pane border-b border-border px-3 md:px-5">
       <button
         type="button"
         onClick={onMenu}
