@@ -16,7 +16,7 @@ import { IdentityCard } from "./identity-card";
 const RAW_HANDLE = ["website", "booking", "email"];
 
 function Header({ person, platform, handle }: { person: Person360Person; platform: string; handle?: string }) {
-  const name = person.display_name ?? handle ?? "Unknown";
+  const name = person.display_name || handle || "Unknown";
   const fit = person.icp_fit_score != null ? icpFitBand(person.icp_fit_score) : null;
   const conf = confidenceBand(person.confidence);
   return (

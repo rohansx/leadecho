@@ -511,7 +511,7 @@ function ThreadTab({ mentionId }: { mentionId: string }) {
             {r.short_url && <span className="truncate max-w-[140px]">{r.short_url}</span>}
             <span className="ml-auto">{timeAgo(r.created_at)}</span>
           </div>
-          <p className="text-sm leading-relaxed whitespace-pre-wrap">{r.edited_content ?? r.content}</p>
+          <p className="text-sm leading-relaxed whitespace-pre-wrap break-words min-w-0">{r.edited_content ?? r.content}</p>
         </div>
       ))}
     </div>
