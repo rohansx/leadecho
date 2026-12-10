@@ -2,7 +2,7 @@
 // Chips: a tint with -700 text in light mode and -300 in dark, so they read in
 // both. Bars: the same hue, solid. Class names stay literal for Tailwind.
 
-const TONE = {
+export const TONE = {
   neutral: "bg-muted text-foreground-soft",
   orange: "bg-orange-500/10 text-orange-700 dark:text-orange-300",
   amber: "bg-amber-500/10 text-amber-700 dark:text-amber-300",
@@ -18,7 +18,7 @@ const TONE = {
   lime: "bg-lime-500/10 text-lime-700 dark:text-lime-300",
 } as const;
 
-const BAR = {
+export const BAR = {
   neutral: "bg-foreground/40",
   orange: "bg-orange-500",
   amber: "bg-amber-500",
@@ -116,3 +116,30 @@ const OPEN_NEED: Record<string, ScoreBand> = {
 };
 
 export const openNeedTone = (need: unknown): ScoreBand | null => typeof need === "string" && Object.hasOwn(OPEN_NEED, need) ? OPEN_NEED[need] : null;
+
+export interface MeterBand extends ScoreBand {
+  bar: string;
+}
+
+// How sure we are that the profile is one person (persons.confidence, 0..1).
+// Low reads muted, middling amber (check before trusting), high emerald.
+export function confidenceBand(confidence: number | null | undefined): MeterBand {
+  if (confidence == null || Number.isNaN(confidence)) return { label: "Unknown", tone: TONE.neutral, bar: BAR.neutral };
+  if (confidence >= 0.75) return { label: "High", tone: TONE.emerald, bar: BAR.emerald };
+  if (confidence >= 0.5) return { label: "Medium", tone: TONE.amber, bar: BAR.amber };
+  return { label: "Low", tone: TONE.neutral, bar: BAR.neutral };
+}
+
+// ICP fit (persons.icp_fit_score, 0..1) on the same bands as the lead score.
+export const icpFitBand = (fit: number | null | undefined): ScoreBand => scoreBand(fit == null ? null : fit * 10);
+
+// Where our reply stands, so a draft never reads as something already sent.
+const REPLY_STATUS: Record<string, ScoreBand> = {
+  draft: { label: "Draft, not sent", tone: TONE.amber },
+  approved: { label: "Approved, in the send queue", tone: TONE.blue },
+  posted: { label: "Posted", tone: TONE.emerald },
+  failed: { label: "Failed to post", tone: TONE.red },
+};
+
+export const replyStatusBand = (status: string | null | undefined): ScoreBand =>
+  (status && Object.hasOwn(REPLY_STATUS, status) && REPLY_STATUS[status]) || { label: status || "Unknown", tone: TONE.neutral };
