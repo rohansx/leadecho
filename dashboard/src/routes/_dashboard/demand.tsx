@@ -59,12 +59,13 @@ function Stat({ label, value }: { label: string; value: number }) {
 }
 
 function Tabs({ tabs, value, onChange }: { tabs: { key: DemandTab; label: string }[]; value: DemandTab; onChange: (t: DemandTab) => void }) {
-  // Arrow keys move between tabs, as in any tablist.
+  // Arrow keys, Home and End move between tabs, as in any tablist.
   const onKey = (e: KeyboardEvent) => {
-    const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
-    if (!step) return;
+    const at = tabs.findIndex((t) => t.key === value);
+    const to = { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: tabs.length - 1 }[e.key];
+    if (to === undefined) return;
     e.preventDefault();
-    const next = tabs[(tabs.findIndex((t) => t.key === value) + step + tabs.length) % tabs.length].key;
+    const next = tabs[(to + tabs.length) % tabs.length].key;
     onChange(next);
     document.getElementById(`demand-tab-${next}`)?.focus();
   };
@@ -162,6 +163,11 @@ function DemandPage() {
     setScrollTo(null);
   });
 
+  // A refetch can empty the chosen chip, which then hides: fall back to All.
+  useEffect(() => {
+    if (filter !== "all" && counts[filter] === 0) setFilter("all");
+  }, [filter, counts]);
+
   const hasAny = !!d && (d.themes.length > 0 || !!other);
   const shown = open.filter((t) => matchesCoverage(t, filter));
 
@@ -227,7 +233,7 @@ function DemandPage() {
                 <p className="text-sm text-muted-foreground">No open themes. Look under the other tabs.</p>
               ) : (
                 <>
-                  <div className="flex flex-wrap gap-1.5" aria-label="Filter by coverage">
+                  <div role="group" className="flex flex-wrap gap-1.5" aria-label="Filter by coverage">
                     {COVERAGE_FILTERS.filter((f) => f.key === "all" || counts[f.key] > 0).map((f) => (
                       <button
                         key={f.key}

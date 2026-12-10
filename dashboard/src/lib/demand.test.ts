@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { askRole, askSource, coverageCounts, coverageText, demandStats, followUpEstimate, isDemandTab, matchesCoverage, peopleLine, shortPeople, splitThemes, tabForTheme, type DemandTheme } from "./demand.ts";
+import { askRole, askSource, coverageCounts, coverageText, demandStats, followUpEstimate, improvementIds, isDemandTab, matchesCoverage, peopleLine, shortPeople, splitThemes, tabForTheme, type DemandTheme } from "./demand.ts";
 
 const theme = (over: Partial<DemandTheme>): DemandTheme => ({
   id: "t1", title: "T", summary: "", coverage: "gap", status: "open", competitors: [],
@@ -81,9 +81,9 @@ test("demandStats sums open themes", () => {
   assert.deepEqual(demandStats([]), { themes: 0, people: 0, buyers: 0, fresh: 0 });
 });
 
-test("shortPeople leaves out buyers when there are none", () => {
-  assert.equal(shortPeople(theme({ people: 12, buyers: 5 })), "12 people · 5 buyers");
-  assert.equal(shortPeople(theme({ people: 1, buyers: 1 })), "1 person · 1 buyer");
+test("shortPeople words buyers as a profile match and leaves them out when there are none", () => {
+  assert.equal(shortPeople(theme({ people: 12, buyers: 5 })), "12 people · 5 fit your profile");
+  assert.equal(shortPeople(theme({ people: 1, buyers: 1 })), "1 person · 1 fits your profile");
   assert.equal(shortPeople(theme({ people: 4, buyers: 0 })), "4 people");
 });
 
@@ -104,4 +104,10 @@ test("isDemandTab accepts only known tabs", () => {
   assert.equal(isDemandTab("build"), true);
   assert.equal(isDemandTab("nope"), false);
   assert.equal(isDemandTab(undefined), false);
+});
+
+test("improvementIds come from titles, stable across order changes, unique on clashes", () => {
+  assert.deepEqual(improvementIds([{ title: "Add CSV export!" }, { title: "Cheaper plan" }]), ["build-add-csv-export", "build-cheaper-plan"]);
+  assert.deepEqual(improvementIds([{ title: "Cheaper plan" }, { title: "Add CSV export!" }]), ["build-cheaper-plan", "build-add-csv-export"]);
+  assert.deepEqual(improvementIds([{ title: "Same" }, { title: "same" }, { title: "!!" }]), ["build-same", "build-same-1", "build-item-2"]);
 });

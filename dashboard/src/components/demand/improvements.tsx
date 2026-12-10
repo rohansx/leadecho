@@ -5,7 +5,7 @@ import { ExternalLink } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { INBOX_QUEUES } from "@/lib/constants";
-import type { DemandImprovement, DemandResponse } from "@/lib/demand";
+import { improvementIds, type DemandImprovement, type DemandResponse } from "@/lib/demand";
 import { daysAgo, toneClass } from "./theme-detail";
 import { Row, RowList, pillClass } from "./rows";
 
@@ -114,6 +114,7 @@ export function Improvements({
   // Unset until a run succeeded (a failed run is remembered, not shown).
   const made = d.improvements?.generated_at;
   const themeTitles = new Map(d.themes.map((t) => [t.id, t.title]));
+  const ids = improvementIds(items);
   return (
     <section className="space-y-3" aria-label="How to improve your product">
       <p className="text-xs text-muted-foreground">
@@ -124,9 +125,9 @@ export function Improvements({
       {items.length > 0 ? (
         <RowList>
           {items.map((it, i) => {
-            const id = `build-${i}`;
+            const id = ids[i];
             return (
-              <Row key={it.title} id={id} open={openId === id} onToggle={() => onToggle(id)} head={<ImprovementHead item={it} rank={i + 1} />}>
+              <Row key={id} id={id} open={openId === id} onToggle={() => onToggle(id)} head={<ImprovementHead item={it} rank={i + 1} />}>
                 <ImprovementDetail item={it} themeTitles={themeTitles} />
               </Row>
             );

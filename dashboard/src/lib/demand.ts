@@ -170,9 +170,20 @@ export function demandStats(open: DemandTheme[]): { themes: number; people: numb
   });
 }
 
-/** "12 people · 5 buyers", the short form for a row. */
+/** "12 people · 5 fit your profile", the short form for a row. A role match, not a sign they are shopping. */
 export function shortPeople(t: DemandTheme): string {
-  return [plural(t.people, "person", "people"), t.buyers > 0 ? plural(t.buyers, "buyer", "buyers") : ""].filter(Boolean).join(" · ");
+  return [plural(t.people, "person", "people"), t.buyers > 0 ? `${t.buyers} ${t.buyers === 1 ? "fits" : "fit"} your profile` : ""].filter(Boolean).join(" · ");
+}
+
+/** Row ids for improvements, from their titles, so an open row stays on its item after a refetch. */
+export function improvementIds(items: Pick<DemandImprovement, "title">[]): string[] {
+  const seen = new Set<string>();
+  return items.map((it, i) => {
+    const slug = it.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60);
+    const id = !slug || seen.has(slug) ? `build-${slug || "item"}-${i}` : `build-${slug}`;
+    seen.add(slug);
+    return id;
+  });
 }
 
 /** Which tab holds a theme (#theme-<id> links), or null when it is not on the page. */
