@@ -240,16 +240,9 @@ func destinationHostRE(destinationURL string) (string, *regexp.Regexp) {
 	return host, regexp.MustCompile(`(?i)\b(?:https?://)?(?:www\.)?` + regexp.QuoteMeta(host) + `\b(?:/[^\s)\]>]*[^\s)\]>.,!?;:])?/?`)
 }
 
-// wantsTrackedLink: with links in public replies on, every draft gets one;
-// off, only a draft that already links to the customer's site has that link
-// swapped for the tracked one (it is posted either way, so count its clicks).
-func wantsTrackedLink(text, destinationURL string, linksOn bool) bool {
-	if destinationURL == "" {
-		return false
-	}
-	if linksOn {
-		return true
-	}
-	_, re := destinationHostRE(destinationURL)
-	return re != nil && re.MatchString(text)
+// wantsTrackedLink: only a workspace that switched links in public replies
+// on gets one. Off, the draft is left as written: swapping the customer's own
+// domain for a short link made drafts read "I work on https://…/r/abc".
+func wantsTrackedLink(destinationURL string, linksOn bool) bool {
+	return linksOn && destinationURL != ""
 }

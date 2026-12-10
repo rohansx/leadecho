@@ -1,4 +1,5 @@
-import { ExternalLink, ShieldAlert } from "lucide-react";
+import { useState } from "react";
+import { ExternalLink, ShieldAlert, X } from "lucide-react";
 import type { CommunityRules, RuleWarning } from "@/lib/types";
 
 const PROMO_LABEL: Record<CommunityRules["self_promo"], string> = {
@@ -17,17 +18,28 @@ export function SubredditRulesBox({ rules, warnings }: { rules: CommunityRules; 
     rules.min_account_age && ["Min account age", rules.min_account_age],
     rules.promo_thread && ["Promo thread", rules.promo_thread],
   ].filter(Boolean) as [string, string][];
+  // Closed warnings, per subreddit, until the page reloads.
+  const [closed, setClosed] = useState<string[]>([]);
+  const open = warnings?.filter((w) => !closed.includes(`${rules.subreddit}:${w.code}`));
 
   return (
     <div className="space-y-2">
-      {warnings?.map((w) => (
+      {open?.map((w) => (
         <p
           key={w.code}
           role="alert"
           className="flex gap-1.5 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-foreground"
         >
           <ShieldAlert className="h-3.5 w-3.5 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
-          {w.message}
+          <span className="flex-1">{w.message}</span>
+          <button
+            type="button"
+            aria-label="Close warning"
+            onClick={() => setClosed((c) => [...c, `${rules.subreddit}:${w.code}`])}
+            className="shrink-0 self-start rounded p-0.5 text-muted-foreground hover:text-foreground"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
         </p>
       ))}
       {!rules.available ? (
