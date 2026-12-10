@@ -1,13 +1,12 @@
 import { useState } from "react";
-import { PostMarkdown } from "@/components/ui/post-markdown";
 import { isCompanySignal, parseFunding, parseResearch, parseSegmentFit, sourceHost } from "@/lib/research";
-import { splitLeadSections } from "@/lib/lead-sections";
 import { useQuery, useMutation, useQueryClient, type UseMutationResult } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "motion/react";
 import {
   ArchiveIcon,
   ArrowLeft,
   ArrowRight,
+  CornerDownRight,
   Brain,
   Check,
   CheckCircle2,
@@ -18,7 +17,6 @@ import {
   MessageSquareText,
   ShieldAlert,
   Sparkles,
-  Users,
   Mail,
 } from "lucide-react";
 import { MuteAuthorButton } from "@/components/sources/mute-author-button"; // sources
@@ -29,22 +27,21 @@ import {
   classifyMention,
   createReply,
   draftReply,
-  getMentionPerson360,
   listReplies,
   listResponseProfiles,
   updateMentionStatus,
 } from "@/lib/api";
 import { API_BASE_URL, INTENT_LABELS, QUERY_KEYS } from "@/lib/constants";
-import { intentTone, openNeedTone, platformTone, scoreBand } from "@/lib/tones";
+import { intentTone, openNeedTone, platformTone, replyStatusBand, scoreBand } from "@/lib/tones";
 import type { Mention, Reply } from "@/lib/types";
-import { TagChips, VoteButtons } from "@/components/inbox/intent-tags";
+import { VoteButtons } from "@/components/inbox/intent-tags";
 import { lastVote, NOT_A_FIT_REASONS, notAFitNote } from "@/lib/lead-vote";
 import { leadVerdict, scorerReason, VERDICT_LABEL, type VerdictCall } from "@/lib/verdict";
 import { cn } from "@/lib/utils";
 import { MarkPosted } from "@/components/inbox/mark-posted";
-import { EnrichmentCard } from "./enrichment-card"; // enrich
-import { IdentityCard } from "./identity-card"; // identity
-import { DossierCard, PersonPosts } from "./dossier-card"; // person360 profile
+import { Person360Tab } from "./person360-tab"; // person360
+import { LeadPost } from "./lead-post";
+import { SectionHeading } from "./dossier-parts";
 import { LeadAssistant } from "./lead-assistant";
 import { SubredditRulesBox } from "./subreddit-rules"; // ban-safe
 import { companyMismatch, mailtoHref, safeHttpUrl } from "@/lib/outreach";
@@ -78,41 +75,6 @@ function SignalRow({ label, value }: { label: string; value: React.ReactNode }) 
       <span className="text-muted-foreground shrink-0">{label}</span>
       <span className="text-right text-foreground-soft">{value}</span>
     </div>
-  );
-}
-
-// The post body. A company signal's body carries labelled paragraphs ("Who to
-// contact: ..."): those render as rows. Anything else is the author's post,
-// rendered as Markdown (bold, lists, links), as Reddit and HN show it.
-function LeadBody({ mention }: { mention: Mention }) {
-  const text = signalText(mention, mention.content);
-  const parts = splitLeadSections(text);
-  if (!parts) {
-    return <PostMarkdown text={text} />;
-  }
-  // The research panel beside this column already shows what the web search found.
-  const hideResearch = parseResearch(mention.platform_metadata) != null;
-  const rows = parts.sections.filter((s) => !(hideResearch && s.research));
-  return (
-    <>
-      {parts.intro && (
-        <p className="text-sm text-foreground-soft leading-relaxed whitespace-pre-wrap">{parts.intro}</p>
-      )}
-      <dl className="mt-3 border-t border-border">
-        {rows.map((s) => (
-          <div key={s.label} className="grid gap-x-4 gap-y-0.5 border-b border-border py-2.5 sm:grid-cols-[132px_1fr]">
-            <dt className="text-xs leading-[1.375rem] text-muted-foreground">{s.label}</dt>
-            <dd className="text-sm leading-relaxed text-foreground whitespace-pre-wrap">{s.text}</dd>
-          </div>
-        ))}
-      </dl>
-      {rows.length < parts.sections.length && (
-        <details className="mt-2 text-xs text-muted-foreground">
-          <summary className="cursor-pointer select-none hover:text-foreground">Show full signal</summary>
-          <p className="mt-2 text-sm text-foreground-soft leading-relaxed whitespace-pre-wrap">{mention.content}</p>
-        </details>
-      )}
-    </>
   );
 }
 
@@ -204,10 +166,14 @@ function OverviewTab({
     onError: (err: Error) => setApproveError(err.message),
   });
 
-  const handleCopy = (text: string) => {
-    navigator.clipboard.writeText(text);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1800);
+  const handleCopy = async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+    } catch {
+      // clipboard blocked: the text is on screen to copy by hand
+    }
   };
 
   // A draft saved earlier (by a workflow, the digest or a hiring signal) shows
@@ -246,102 +212,64 @@ function OverviewTab({
   const linksBlocked = !!communityRules && (communityRules.self_promo === "banned" || communityRules.links_allowed === false);
 
   return (
-    <div className="space-y-5">
-      <article className="glass-card rounded-xl p-5">
-        <div className="flex items-center gap-2 text-xs text-muted-foreground mb-3">
-          <span className={`rounded-full px-2 py-0.5 font-medium capitalize ${platformTone(mention.platform)}`}>{mention.platform}</span>
-          {mention.person ? (
-            <span className="text-foreground">
-              <button type="button" onClick={onOpenPerson} title="Open Person360" className="font-medium cursor-pointer hover:underline underline-offset-2">
-                {mention.person.name || mention.author_username}
-              </button>
-              {[mention.person.title || mention.person.bio, [mention.person.company, mention.person.employees && `(${mention.person.employees} employees)`].filter(Boolean).join(" ")]
-                .filter(Boolean)
-                .map((part, i) => (
-                  <span key={`${i}-${part}`} className="text-muted-foreground"> · {part}</span>
-                ))}
-            </span>
-          ) : (
-            <button type="button" onClick={onOpenPerson} title="Open Person360" className="cursor-pointer hover:underline underline-offset-2">
-              @{mention.author_username ?? "unknown"}
-            </button>
-          )}
-          <a
-            href={mention.url}
-            target="_blank"
-            rel="noreferrer"
-            className="ml-auto inline-flex shrink-0 items-center gap-1 text-foreground underline-offset-2 hover:underline"
-          >
-            View original <ExternalLink className="h-3 w-3" />
-          </a>
-        </div>
-        {mention.title && (
-          <h3 className="font-[family-name:var(--font-head)] text-lg font-medium mb-2">{mention.title}</h3>
-        )}
-        <LeadBody mention={mention} />
-        <div className="mt-3">
-          <TagChips tags={mention.intent_tags} sentiment={mention.sentiment} max={13} />
-        </div>
-      </article>
+    <div className="space-y-6 min-w-0">
+      <LeadPost mention={mention} onOpenPerson={onOpenPerson} />
 
-      <div className="flex flex-wrap items-center gap-1.5">
-        {!mention.intent && (
-          <Button size="sm" variant="ghost" onClick={() => classifyMutation.mutate()} disabled={classifyMutation.isPending}>
-            {classifyMutation.isPending ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            ) : (
-              <Brain className="h-3.5 w-3.5" />
-            )}
-            Classify
-          </Button>
+      <section className="min-w-0">
+        <SectionHeading icon={CornerDownRight}>{companySignal ? "Your first message" : "Your reply"}</SectionHeading>
+        <div className="mb-3 flex flex-wrap items-center gap-1.5">
+          {!mention.intent && (
+            <Button size="sm" variant="ghost" onClick={() => classifyMutation.mutate()} disabled={classifyMutation.isPending}>
+              {classifyMutation.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Brain className="h-3.5 w-3.5" />}
+              Classify
+            </Button>
+          )}
+          {!companySignal && (
+            // Primary until there is a draft; then the draft card's action is.
+            <Button size="sm" variant={draft ? "outline" : "accent"} onClick={() => draftMutation.mutate()} disabled={draftMutation.isPending}>
+              {draftMutation.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
+              {draft?.reply ? "Redraft" : "Draft reply"}
+            </Button>
+          )}
+          {voices.length > 1 && (
+            <select
+              aria-label="Reply voice"
+              value={profileId}
+              onChange={(e) => setProfileId(e.target.value)}
+              className="h-7 rounded-lg border border-border bg-card px-2 text-xs text-foreground"
+            >
+              <option value="">Default voice</option>
+              {voices.map((v) => (
+                <option key={v.id} value={v.id}>{v.name}</option>
+              ))}
+            </select>
+          )}
+          {mention.status !== "replied" && (
+            <Button size="sm" variant="ghost" onClick={() => markRepliedMutation.mutate()} disabled={markRepliedMutation.isPending}>
+              <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+              Mark as replied
+            </Button>
+          )}
+          {mention.status !== "spam" && (
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => onFeedback("spam", "Marked spam from inbox")}
+              className="ml-auto text-muted-foreground hover:text-destructive"
+            >
+              <ShieldAlert className="h-3.5 w-3.5" />
+              Spam
+            </Button>
+          )}
+        </div>
+
+        {!draft && (
+          <p className="rounded-xl border border-dashed border-border p-4 text-sm text-muted-foreground">
+            {companySignal
+              ? "No message drafted yet."
+              : `No reply drafted yet. Draft one to answer @${mention.author_username ?? "them"}, or mark it replied if you answered elsewhere.`}
+          </p>
         )}
-        {!companySignal && (
-          // Primary until there is a draft; then the draft card's action is.
-          <Button size="sm" variant={draft ? "ghost" : "accent"} onClick={() => draftMutation.mutate()} disabled={draftMutation.isPending}>
-            {draftMutation.isPending ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            ) : (
-              <Sparkles className="h-3.5 w-3.5" />
-            )}
-            Draft reply
-          </Button>
-        )}
-        {voices.length > 1 && (
-          <select
-            aria-label="Reply voice"
-            value={profileId}
-            onChange={(e) => setProfileId(e.target.value)}
-            className="h-7 rounded-lg border border-border bg-card px-2 text-xs text-foreground"
-          >
-            <option value="">Default voice</option>
-            {voices.map((v) => (
-              <option key={v.id} value={v.id}>{v.name}</option>
-            ))}
-          </select>
-        )}
-        {mention.status !== "replied" && (
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() => markRepliedMutation.mutate()}
-            disabled={markRepliedMutation.isPending}
-          >
-            <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-            Mark as replied
-          </Button>
-        )}
-        {mention.status !== "spam" && (
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() => onFeedback("spam", "Marked spam from inbox")}
-            className="text-destructive hover:text-destructive"
-          >
-            <ShieldAlert className="h-3.5 w-3.5" />
-            Spam
-          </Button>
-        )}
-      </div>
 
       <AnimatePresence>
         {draft && (
@@ -352,7 +280,15 @@ function OverviewTab({
             transition={{ duration: 0.15 }}
             className="overflow-hidden"
           >
-            <div className="glass-card rounded-xl p-4 space-y-3">
+            <div
+              className={cn(
+                "rounded-xl p-4 space-y-3 min-w-0",
+                draft.reply && draft.should_reply !== false
+                  ? "relative overflow-hidden border border-primary/40 bg-accent-soft/40 pl-5"
+                  : "glass-card",
+              )}
+            >
+              {draft.reply && draft.should_reply !== false && <span className="absolute inset-y-0 left-0 w-1 bg-primary" aria-hidden />}
               {draft.status === "queued" && !draft.reply ? (
                 <>
                   <div className="text-sm font-medium mb-1">Draft queued</div>
@@ -406,23 +342,29 @@ function OverviewTab({
                 </>
               ) : draft.reply ? (
                 <>
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-1.5 flex-wrap text-xs">
-                      <span className="font-medium text-sm mr-1">{companySignal ? "First message to send" : "AI draft"}</span>
-                      <span className="rounded-full bg-muted px-2 py-0.5 capitalize">{draft.reply.status}</span>
-                      {draft.tone && <span className="rounded-full bg-muted px-2 py-0.5">{draft.tone}</span>}
-                      {draft.template_style && (
-                        <span className="rounded-full bg-muted px-2 py-0.5">
-                          {draft.template_style.replace(/_/g, " ")}
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="min-w-0 space-y-1.5">
+                      <p className="text-sm font-semibold text-foreground break-words">
+                        {companySignal
+                          ? `To ${mention.person?.name || signalCompany || "the contact"}`
+                          : `Reply to @${mention.author_username ?? "them"}`}
+                      </p>
+                      <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                        <span className={cn("rounded-full px-2 py-0.5 font-medium", replyStatusBand(draft.reply.status).tone)}>
+                          {replyStatusBand(draft.reply.status).label}
                         </span>
-                      )}
-                      {draft.awareness_level && (
-                        <span className="rounded-full bg-muted px-2 py-0.5">
-                          {awarenessLabels[draft.awareness_level] ?? draft.awareness_level}
-                        </span>
-                      )}
+                        {draft.tone && <span className="rounded-full bg-muted px-2 py-0.5 text-foreground-soft">{draft.tone}</span>}
+                        {draft.template_style && (
+                          <span className="rounded-full bg-muted px-2 py-0.5 text-foreground-soft">{draft.template_style.replace(/_/g, " ")}</span>
+                        )}
+                        {draft.awareness_level && (
+                          <span className="rounded-full bg-muted px-2 py-0.5 text-foreground-soft">
+                            {awarenessLabels[draft.awareness_level] ?? draft.awareness_level}
+                          </span>
+                        )}
+                      </div>
                     </div>
-                    <div className="flex items-center gap-1">
+                    <div className="flex flex-wrap items-center gap-1">
                       {emailPrimary && mention.person?.email && (
                         <a
                           href={mailtoHref(mention.person.email, replyBody)}
@@ -443,7 +385,7 @@ function OverviewTab({
                           LinkedIn profile
                         </a>
                       )}
-                      <Button size="sm" variant="ghost" onClick={() => handleCopy(replyBody)}>
+                      <Button size="sm" variant="outline" onClick={() => handleCopy(replyBody)}>
                         {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
                         {copied ? "Copied" : "Copy"}
                       </Button>
@@ -462,10 +404,10 @@ function OverviewTab({
                       HN removes comments that read as AI-written. Use this as notes and write the reply yourself.
                     </p>
                   )}
-                  <p className="text-sm leading-relaxed whitespace-pre-wrap">{replyBody}</p>
+                  <p className="rounded-lg bg-card/80 px-3.5 py-3 text-sm leading-relaxed text-foreground whitespace-pre-wrap break-words">{replyBody}</p>
 
                   {draft.reply.status === "draft" && (
-                    <div className="border-t border-border pt-3 space-y-2">
+                    <div className="border-t border-primary/20 pt-3 space-y-2">
                       <div className="flex items-center gap-1.5 text-xs font-medium text-foreground-soft">
                         <Link2 className="h-3.5 w-3.5" />
                         Track conversion (optional)
@@ -536,98 +478,8 @@ function OverviewTab({
           </motion.div>
         )}
       </AnimatePresence>
-
+      </section>
       <LeadAssistant key={mention.id} mention={mention} />
-    </div>
-  );
-}
-
-function Person360Tab({ mentionId }: { mentionId: string }) {
-  const { data, isLoading, refetch } = useQuery({
-    queryKey: [QUERY_KEYS.person360, mentionId],
-    queryFn: () => getMentionPerson360(mentionId),
-    // Keep checking until the person is enriched and their profile written
-    // (it follows enrichment by a minute or so); give up after ~2 minutes.
-    refetchInterval: (query) => {
-      const d = query.state.data;
-      const done = d?.enriched && d.person?.metadata && "dossier" in d.person.metadata;
-      // Enriched but no profile after ~45 s: none is coming (cap reached or off).
-      const gaveUp = query.state.dataUpdateCount > (d?.enriched ? 15 : 40);
-      return done || gaveUp ? false : 3000;
-    },
-  });
-
-  if (isLoading) {
-    return <div className="text-sm text-muted-foreground py-8 text-center">Loading Person360…</div>;
-  }
-
-  if (!data?.enriched || !data.person) {
-    return (
-      <div className="rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground space-y-3">
-        <Users className="h-5 w-5 mx-auto opacity-50" />
-        <p>Enrichment runs when this mention qualifies as a lead.</p>
-        <Button variant="outline" size="sm" onClick={() => refetch()}>
-          Refresh
-        </Button>
-      </div>
-    );
-  }
-
-  const person = data.person;
-
-  return (
-    <div className="space-y-4">
-      <div className="glass-card rounded-xl p-4">
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <h4 className="font-medium">{person.display_name ?? "Unknown"}</h4>
-            {person.company && <p className="text-sm text-muted-foreground">{person.company}</p>}
-            {person.location && <p className="text-xs text-muted-foreground mt-0.5">{person.location}</p>}
-          </div>
-          <div className="flex flex-col items-end gap-1">
-            {person.icp_fit_score != null && (
-              <span className="text-xs tabular-nums rounded-full bg-secondary text-foreground px-2 py-0.5">
-                ICP fit {Math.round(person.icp_fit_score * 100)}%
-              </span>
-            )}
-            <span className="text-xs tabular-nums rounded-full bg-muted text-muted-foreground px-2 py-0.5">
-              {Math.round(person.confidence * 100)}% confidence
-            </span>
-          </div>
-        </div>
-        {person.bio && <p className="text-sm mt-3 leading-relaxed text-foreground-soft">{person.bio}</p>}
-      </div>
-
-      <DossierCard metadata={person.metadata} posts={data.posts ?? []} />
-      <IdentityCard metadata={person.metadata} />
-      <EnrichmentCard metadata={person.metadata} />
-      <PersonPosts posts={data.posts ?? []} current={mentionId} />
-
-      <div>
-        <h5 className="text-xs font-medium uppercase tracking-wide text-muted-foreground mb-2">
-          Linked identities
-        </h5>
-        <div className="space-y-2">
-          {data.identities.map((id) => (
-            <div key={id.id} className="flex items-center justify-between rounded-lg border border-border px-3 py-2 text-sm">
-              <div>
-                <span className="capitalize font-medium">{id.platform}</span>
-                <span className="text-muted-foreground ml-2">
-                  {["website", "booking", "email"].includes(id.platform) ? id.handle : `@${id.handle}`}
-                </span>
-              </div>
-              <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                <span>{Math.round(id.confidence * 100)}%</span>
-                {id.profile_url && (
-                  <a href={id.profile_url} target="_blank" rel="noreferrer" className="hover:text-foreground">
-                    <ExternalLink className="h-3.5 w-3.5" />
-                  </a>
-                )}
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
     </div>
   );
 }
@@ -1006,9 +858,10 @@ export function LeadDetail({
         ))}
       </div>
 
-      <div className="flex-1 overflow-y-auto p-6 grid lg:grid-cols-[1fr_280px] gap-6 items-start">
+      <div className="flex-1 overflow-y-auto p-6 grid grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_280px] gap-6 items-start">
         <AnimatePresence mode="wait">
           <motion.div
+            className="min-w-0"
             key={`${mention.id}-${tab}`}
             initial={{ opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
@@ -1018,7 +871,7 @@ export function LeadDetail({
             {tab === "overview" ? (
               <OverviewTab mention={mention} onFeedback={onFeedback} onOpenPerson={() => setTab("person360")} />
             ) : tab === "person360" ? (
-              <Person360Tab mentionId={mention.id} />
+              <Person360Tab mentionId={mention.id} platform={mention.platform} />
             ) : (
               <ThreadTab mentionId={mention.id} />
             )}

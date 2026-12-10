@@ -1,6 +1,7 @@
 // identity: who is behind a forum handle (persons.metadata.identity).
 // Every link names the page it was found on, so a reader can check it.
 import { ExternalLink } from "lucide-react";
+import { TONE } from "@/lib/tones";
 
 interface IdentityLink {
   kind: string;
@@ -152,7 +153,7 @@ export function IdentityCard({ metadata }: { metadata?: Record<string, unknown> 
       {p.topics && p.topics.length > 0 && (
         <div className="flex flex-wrap gap-1.5">
           {p.topics.map((t) => (
-            <span key={t} className="text-xs rounded-full bg-secondary px-2 py-0.5">
+            <span key={t} className={`text-xs rounded-full px-2 py-0.5 ${TONE.teal}`}>
               {t}
             </span>
           ))}
