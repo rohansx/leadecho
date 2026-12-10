@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { askRole, askSource, coverageText, followUpEstimate, peopleLine, splitThemes, type DemandTheme } from "./demand.ts";
+import { askRole, askSource, coverageCounts, coverageText, demandStats, followUpEstimate, improvementIds, isDemandTab, matchesCoverage, peopleLine, shortPeople, splitThemes, tabForTheme, type DemandTheme } from "./demand.ts";
 
 const theme = (over: Partial<DemandTheme>): DemandTheme => ({
   id: "t1", title: "T", summary: "", coverage: "gap", status: "open", competitors: [],
@@ -62,4 +62,52 @@ test("askSource says where a summary came from without guessing the role", () =>
   // Someone affected by the problem who would not buy (a candidate) is said to be so.
   assert.equal(askSource({ buyer: false, non_buyer: true, platform: "reddit" }), "Summary of a post on reddit, not a buyer");
   assert.equal(askRole({ buyer: true }), "fits your buyer profile");
+});
+
+test("coverageCounts counts each chip, unknown coverage as not covered", () => {
+  const all = [theme({ coverage: "gap" }), theme({ coverage: "weird" }), theme({ coverage: "partial" }), theme({ coverage: "covered" }), theme({ coverage: "objection" })];
+  assert.deepEqual(coverageCounts(all), { all: 5, gap: 2, partial: 1, covered: 1, objection: 1 });
+  assert.equal(matchesCoverage(theme({ coverage: "weird" }), "gap"), true);
+  assert.equal(matchesCoverage(theme({ coverage: "partial" }), "gap"), false);
+});
+
+test("demandStats sums open themes", () => {
+  assert.deepEqual(demandStats([theme({ people: 12, buyers: 5, new_this_week: 2 }), theme({ people: 3, buyers: 0, new_this_week: 0 })]), {
+    themes: 2,
+    people: 15,
+    buyers: 5,
+    fresh: 2,
+  });
+  assert.deepEqual(demandStats([]), { themes: 0, people: 0, buyers: 0, fresh: 0 });
+});
+
+test("shortPeople words buyers as a profile match and leaves them out when there are none", () => {
+  assert.equal(shortPeople(theme({ people: 12, buyers: 5 })), "12 people · 5 fit your profile");
+  assert.equal(shortPeople(theme({ people: 1, buyers: 1 })), "1 person · 1 fits your profile");
+  assert.equal(shortPeople(theme({ people: 4, buyers: 0 })), "4 people");
+});
+
+test("tabForTheme finds the tab that holds a theme", () => {
+  const d = {
+    themes: [theme({ id: "a" }), theme({ id: "o", coverage: "outside" }), theme({ id: "s", status: "shipped", coverage: "outside" })],
+    other: theme({ id: "rest" }),
+  };
+  assert.equal(tabForTheme(d, "a"), "themes");
+  assert.equal(tabForTheme(d, "o"), "other");
+  assert.equal(tabForTheme(d, "s"), "shipped");
+  assert.equal(tabForTheme(d, "rest"), "other");
+  assert.equal(tabForTheme(d, "nope"), null);
+  assert.equal(tabForTheme({ themes: [], other: null }, "x"), null);
+});
+
+test("isDemandTab accepts only known tabs", () => {
+  assert.equal(isDemandTab("build"), true);
+  assert.equal(isDemandTab("nope"), false);
+  assert.equal(isDemandTab(undefined), false);
+});
+
+test("improvementIds come from titles, stable across order changes, unique on clashes", () => {
+  assert.deepEqual(improvementIds([{ title: "Add CSV export!" }, { title: "Cheaper plan" }]), ["build-add-csv-export", "build-cheaper-plan"]);
+  assert.deepEqual(improvementIds([{ title: "Cheaper plan" }, { title: "Add CSV export!" }]), ["build-cheaper-plan", "build-add-csv-export"]);
+  assert.deepEqual(improvementIds([{ title: "Same" }, { title: "same" }, { title: "!!" }]), ["build-same", "build-same-1", "build-item-2"]);
 });
