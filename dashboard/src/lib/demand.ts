@@ -131,3 +131,55 @@ export function askRole(a: Pick<DemandAsk, "buyer" | "non_buyer">): string {
   if (a.buyer) return "fits your buyer profile";
   return a.non_buyer ? "not a buyer" : "role unknown";
 }
+
+/** The page's tabs, as kept in the URL (?tab=). */
+export const DEMAND_TABS = ["themes", "build", "shipped", "other"] as const;
+export type DemandTab = (typeof DEMAND_TABS)[number];
+export const isDemandTab = (v: unknown): v is DemandTab => DEMAND_TABS.some((t) => t === v);
+
+/** Coverage chips on the Themes tab. Unknown coverage counts as "gap", like coverageText. */
+export const COVERAGE_FILTERS = [
+  { key: "all", label: "All" },
+  { key: "gap", label: "Not covered" },
+  { key: "partial", label: "Partly covered" },
+  { key: "covered", label: "You already do this" },
+  { key: "objection", label: "Objections" },
+] as const;
+export type CoverageFilter = (typeof COVERAGE_FILTERS)[number]["key"];
+
+const coverageKey = (c: string): string => (["covered", "partial", "outside", "objection"].includes(c) ? c : "gap");
+
+export function matchesCoverage(t: DemandTheme, f: CoverageFilter): boolean {
+  return f === "all" || coverageKey(t.coverage) === f;
+}
+
+/** How many themes each coverage chip would show. */
+export function coverageCounts(themes: DemandTheme[]): Record<CoverageFilter, number> {
+  const counts = Object.fromEntries(COVERAGE_FILTERS.map((f) => [f.key, 0])) as Record<CoverageFilter, number>;
+  for (const t of themes) for (const f of COVERAGE_FILTERS) if (matchesCoverage(t, f.key)) counts[f.key]++;
+  return counts;
+}
+
+/** The header strip, over open themes. A person in two themes is counted twice. */
+export function demandStats(open: DemandTheme[]): { themes: number; people: number; buyers: number; fresh: number } {
+  return open.reduce((s, t) => ({ themes: s.themes + 1, people: s.people + t.people, buyers: s.buyers + t.buyers, fresh: s.fresh + t.new_this_week }), {
+    themes: 0,
+    people: 0,
+    buyers: 0,
+    fresh: 0,
+  });
+}
+
+/** "12 people · 5 buyers", the short form for a row. */
+export function shortPeople(t: DemandTheme): string {
+  return [plural(t.people, "person", "people"), t.buyers > 0 ? plural(t.buyers, "buyer", "buyers") : ""].filter(Boolean).join(" · ");
+}
+
+/** Which tab holds a theme (#theme-<id> links), or null when it is not on the page. */
+export function tabForTheme(d: Pick<DemandResponse, "themes" | "other">, id: string): DemandTab | null {
+  if (d.other?.id === id) return "other";
+  const t = d.themes.find((x) => x.id === id);
+  if (!t) return null;
+  if (t.status === "shipped") return "shipped";
+  return t.coverage === "outside" ? "other" : "themes";
+}
