@@ -82,21 +82,7 @@ export interface Overview {
   };
 }
 
-const PLATFORM_NAMES: Record<string, string> = {
-  reddit: "Reddit",
-  hackernews: "Hacker News",
-  twitter: "X",
-  linkedin: "LinkedIn",
-  devto: "Dev.to",
-  indiehackers: "Indie Hackers",
-  bluesky: "Bluesky",
-  lobsters: "Lobsters",
-  exa: "Web",
-};
-
-export function platformName(p: string): string {
-  return PLATFORM_NAMES[p] ?? p;
-}
+export { platformName } from "./labels.ts";
 
 /** This week's leads against last week's: "up from 2", "down from 63", "same as last week". */
 export function trend(thisWeek: number, lastWeek: number): { text: string; dir: "up" | "down" | "flat" } {
