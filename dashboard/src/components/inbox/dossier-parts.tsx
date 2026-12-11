@@ -1,8 +1,9 @@
-// Person360 building blocks: section headings, colour-coded signal blocks,
+// "About them" building blocks: section headings, colour-coded signal blocks,
 // the reply route with its opener, and the caveats callout.
 import { useState, type ReactNode } from "react";
 import { AlertTriangle, Check, Copy, Flame, MessageSquareReply, TrendingUp, Wrench, type LucideIcon } from "lucide-react";
-import { platformTone, TONE } from "@/lib/tones";
+import { TONE } from "@/lib/tones";
+import { platformName } from "@/lib/labels";
 import { splitCaveats } from "@/lib/person360";
 import { cn } from "@/lib/utils";
 import type { PersonPost } from "@/lib/types";
@@ -36,13 +37,14 @@ export function SectionHeading({ icon: Icon, children, aside }: { icon?: LucideI
 /** A small platform chip; a link to the post when there is one. */
 export function PlatformChip({ platform, href }: { platform?: string; href?: string }) {
   if (!platform) return null;
-  const cls = cn("inline-flex shrink-0 items-center rounded-full px-1.5 py-px text-[10px] font-medium capitalize", platformTone(platform));
+  // Platforms are quiet text, never a coloured chip.
+  const cls = "inline-flex shrink-0 items-center text-[11px] font-medium text-muted-foreground";
   return href ? (
     <a href={href} target="_blank" rel="noreferrer noopener" className={cn(cls, "hover:underline underline-offset-2")} title="Open the post this came from">
-      {platform}
+      {platformName(platform)}
     </a>
   ) : (
-    <span className={cls}>{platform}</span>
+    <span className={cls}>{platformName(platform)}</span>
   );
 }
 

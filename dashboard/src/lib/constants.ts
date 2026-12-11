@@ -71,6 +71,10 @@ export const MENTION_TIERS = {
 
 export const INBOX_QUEUES = {
   ACTION_REQUIRED: "action_required",
+  /** Leads you answered: marked replied, or a reply posted. */
+  REPLIED: "replied",
+  /** Leads whose pipeline stage is converted. */
+  WON: "won",
   ALL: "all",
   PROPOSALS: "proposals",
   /** @deprecated legacy API queue names */

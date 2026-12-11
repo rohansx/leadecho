@@ -15,7 +15,7 @@ import (
 type ListMentionsComposedParams struct {
 	WorkspaceID    string
 	Tier           string // "", leads_ready, worth_watching, filtered
-	Queue          string // "", action_required, auto_flowing, escalations, all
+	Queue          string // "", action_required, auto_flowing, escalations, replied, won, all
 	ActionKind     string // "", ready_to_send, needs_draft, needs_review, older (action_required)
 	EscalationKind string // legacy alias for action_kind on escalations queue
 	Status         string
@@ -100,6 +100,10 @@ func (p ListMentionsComposedParams) buildWhere() (string, []any) {
 				)
 			)`)
 		}
+	case "replied":
+		clauses = append(clauses, repliedPredicate())
+	case "won":
+		clauses = append(clauses, wonPredicate())
 	case "all":
 		// Hide spam/archived by default, but an explicit status filter for them
 		// must win, or archived/spam mentions are unreachable from the UI.
@@ -201,6 +205,26 @@ func replyDraftOrApprovedExists() string {
 		)`
 }
 
+// repliedPredicate: leads the customer answered, by marking them replied or
+// posting a reply. Archived ones stay: archiving tidies the inbox, it does not
+// undo the reply.
+func repliedPredicate() string {
+	return `status <> 'spam' AND (status = 'replied' OR EXISTS (
+			SELECT 1 FROM replies r
+			WHERE r.mention_id = mentions.id AND r.workspace_id = mentions.workspace_id
+			AND r.status = 'posted'
+		))`
+}
+
+// wonPredicate: leads whose pipeline entry reached "converted".
+func wonPredicate() string {
+	return `EXISTS (
+			SELECT 1 FROM leads l
+			WHERE l.mention_id = mentions.id AND l.workspace_id = mentions.workspace_id
+			AND l.stage = 'converted'
+		)`
+}
+
 func replyNoneExists() string {
 	return `NOT EXISTS (
 					SELECT 1 FROM replies r
@@ -240,6 +264,16 @@ FROM mentions
 WHERE workspace_id = $1
   AND ` + actionRequiredPredicate() + `
   AND ` + freshPredicate() + `
+UNION ALL
+SELECT 'replied' AS queue, COUNT(*)::int AS count
+FROM mentions
+WHERE workspace_id = $1
+  AND ` + repliedPredicate() + `
+UNION ALL
+SELECT 'won' AS queue, COUNT(*)::int AS count
+FROM mentions
+WHERE workspace_id = $1
+  AND ` + wonPredicate() + `
 UNION ALL
 SELECT 'all' AS queue, COUNT(*)::int AS count
 FROM mentions

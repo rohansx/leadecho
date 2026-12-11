@@ -1,14 +1,12 @@
-// The lead's post, framed as theirs: labelled, with a left rule in the
-// platform's colour so it never reads like our reply below it.
+// The lead's post, framed as theirs: labelled, with a neutral left rule so it
+// never reads like our (gold) reply below it.
 import { ExternalLink, MessageCircle, Building2 } from "lucide-react";
 import { PostMarkdown } from "@/components/ui/post-markdown";
-import { TagChips } from "@/components/inbox/intent-tags";
 import { isCompanySignal, parseResearch } from "@/lib/research";
 import { splitLeadSections } from "@/lib/lead-sections";
 import { hiringText, leadAge } from "@/lib/lead-age";
 import { safeHttpUrl } from "@/lib/outreach";
-import { platformBar, platformTone } from "@/lib/tones";
-import { cn } from "@/lib/utils";
+import { platformName } from "@/lib/labels";
 import type { Mention } from "@/lib/types";
 import { SectionHeading } from "./dossier-parts";
 
@@ -75,14 +73,13 @@ export function LeadPost({ mention, onOpenPerson }: { mention: Mention; onOpenPe
         {company ? "The signal" : "Their post"}
       </SectionHeading>
       <article className="glass-card relative overflow-hidden rounded-xl p-5 pl-6 min-w-0">
-        <span className={cn("absolute inset-y-0 left-0 w-1", platformBar(mention.platform))} aria-hidden />
+        <span className="absolute inset-y-0 left-0 w-1 bg-foreground/20" aria-hidden />
         <div className="mb-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-          <span className={cn("rounded-full px-2 py-0.5 font-medium capitalize", platformTone(mention.platform))}>{mention.platform}</span>
-          {subreddit && <span className="font-medium text-foreground-soft">r/{subreddit}</span>}
+          <span className="font-medium text-foreground-soft">{subreddit ? `r/${subreddit}` : platformName(mention.platform)}</span>
           <button
             type="button"
             onClick={onOpenPerson}
-            title="Open Person360"
+            title="About them"
             className="font-medium text-foreground cursor-pointer hover:underline underline-offset-2 break-all"
           >
             {person?.name || `@${mention.author_username ?? "unknown"}`}
@@ -97,9 +94,6 @@ export function LeadPost({ mention, onOpenPerson }: { mention: Mention; onOpenPe
         )}
         <div className="min-w-0 break-words">
           <LeadBody mention={mention} />
-        </div>
-        <div className="mt-3">
-          <TagChips tags={mention.intent_tags} sentiment={mention.sentiment} max={13} />
         </div>
       </article>
     </section>
