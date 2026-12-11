@@ -69,9 +69,17 @@ VALUES ($1, $2, $3::platform_type, $4, 'https://x/'||$4, 'title '||$4, 'body', $
 	exec(`UPDATE mentions SET platform_created_at = now() - interval '21 days' WHERE id = $1`, stale)
 
 	since := time.Now().Add(-7 * 24 * time.Hour)
-	leads, err := q.ListOverviewLeads(ctx, ws.ID, since, LeadMinScore, 5)
+	leads, err := q.ListOverviewLeads(ctx, ws.ID, since, LeadMinScore, 5, false)
 	if err != nil || len(leads) != 2 || leads[0].MentionID != best || !leads[0].HasDraft || leads[1].HasDraft {
 		t.Fatalf("reply-now = %+v, %v; want p1 (draft) then p2", leads, err)
+	}
+	if ready, err := q.ListOverviewLeads(ctx, ws.ID, since, LeadMinScore, 5, true); err != nil || len(ready) != 1 || ready[0].MentionID != best {
+		t.Fatalf("ready = %+v, %v; want only p1", ready, err)
+	}
+	// Found 8 (p1-p8); worth replying p1, p2, p3, p7, p8 (p6 archived);
+	// ready p1; replied p3, p7.
+	if f, err := q.CountOverviewFunnel(ctx, ws.ID, since, LeadMinScore); err != nil || f != (OverviewFunnel{Found: 8, WorthReplying: 5, ReplyReady: 1, Replied: 2}) {
+		t.Fatalf("funnel = %+v, %v", f, err)
 	}
 	if waiting, drafted, err := q.CountOverviewWaiting(ctx, ws.ID, since, LeadMinScore); err != nil || waiting != 2 || drafted != 1 {
 		t.Fatalf("waiting %d, drafted %d, %v; want 2 and 1", waiting, drafted, err)

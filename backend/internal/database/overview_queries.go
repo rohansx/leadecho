@@ -19,8 +19,9 @@ type OverviewLead struct {
 }
 
 // ListOverviewLeads returns the best leads posted since `since` that nobody
-// has acted on (status new), highest score first. Hand-written.
-func (q *Queries) ListOverviewLeads(ctx context.Context, workspaceID string, since time.Time, minScore float64, limit int32) ([]OverviewLead, error) {
+// has acted on (status new), highest score first; with draftedOnly, only
+// those with a draft reply ready. Hand-written.
+func (q *Queries) ListOverviewLeads(ctx context.Context, workspaceID string, since time.Time, minScore float64, limit int32, draftedOnly bool) ([]OverviewLead, error) {
 	rows, err := q.db.Query(ctx, `
 SELECT m.id::text, m.platform::text, COALESCE(m.author_username, ''), LEFT(COALESCE(NULLIF(m.title, ''), m.content), 160), m.url,
        m.relevance_score::float8, LEFT(COALESCE(m.scoring_metadata->>'reasoning', ''), 240),
@@ -28,8 +29,9 @@ SELECT m.id::text, m.platform::text, COALESCE(m.author_username, ''), LEFT(COALE
        EXISTS (SELECT 1 FROM replies r WHERE r.mention_id = m.id AND r.status = 'draft')
 FROM mentions m
 WHERE m.workspace_id = $1 AND COALESCE(m.platform_created_at, m.created_at) >= $2 AND m.status = 'new' AND m.relevance_score >= $3
+  AND (NOT $5 OR EXISTS (SELECT 1 FROM replies r WHERE r.mention_id = m.id AND r.status = 'draft'))
 ORDER BY m.relevance_score DESC, m.created_at DESC
-LIMIT $4`, workspaceID, since, minScore, limit)
+LIMIT $4`, workspaceID, since, minScore, limit, draftedOnly)
 	if err != nil {
 		return nil, err
 	}
@@ -94,6 +96,36 @@ FROM mentions m
 WHERE m.workspace_id = $1 AND COALESCE(m.platform_created_at, m.created_at) >= $2 AND m.status = 'new' AND m.relevance_score >= $3`,
 		workspaceID, since, minScore).Scan(&waiting, &drafted)
 	return waiting, drafted, err
+}
+
+// OverviewFunnel is the week's results, step by step, over the posts stored
+// since `since`: found, worth replying (at or above the lead line, not voted
+// away), reply ready (a draft waiting, not yet replied) and replied (marked
+// replied or a reply posted).
+type OverviewFunnel struct {
+	Found         int `json:"found"`
+	WorthReplying int `json:"worth_replying"`
+	ReplyReady    int `json:"reply_ready"`
+	Replied       int `json:"replied"`
+}
+
+// CountOverviewFunnel counts the OverviewFunnel steps. Hand-written.
+func (q *Queries) CountOverviewFunnel(ctx context.Context, workspaceID string, since time.Time, minScore float64) (OverviewFunnel, error) {
+	var f OverviewFunnel
+	err := q.db.QueryRow(ctx, `
+WITH m AS (
+  SELECT m.status,
+         m.relevance_score >= $3 AND m.status NOT IN ('spam', 'archived') AS lead,
+         EXISTS (SELECT 1 FROM replies r WHERE r.mention_id = m.id AND r.status = 'draft') AS drafted,
+         EXISTS (SELECT 1 FROM replies r WHERE r.mention_id = m.id AND r.status = 'posted') AS posted
+  FROM mentions m WHERE m.workspace_id = $1 AND m.created_at >= $2
+)
+SELECT count(*)::int,
+       count(*) FILTER (WHERE lead)::int,
+       count(*) FILTER (WHERE lead AND drafted AND status <> 'replied' AND NOT posted)::int,
+       count(*) FILTER (WHERE lead AND (status = 'replied' OR posted))::int
+FROM m`, workspaceID, since, minScore).Scan(&f.Found, &f.WorthReplying, &f.ReplyReady, &f.Replied)
+	return f, err
 }
 
 // SourceYield is how many posts a platform brought in a window and how many
