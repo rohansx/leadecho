@@ -1,8 +1,8 @@
-// Person360 dossier: the model-written profile in persons.metadata.dossier.
+// "About them" dossier: the model-written profile in persons.metadata.dossier.
 // Pains and buying signals link to the post they came from.
 import { ExternalLink, FileText, Sparkles } from "lucide-react";
-import { TONE, intentTone, platformTone } from "@/lib/tones";
-import { INTENT_LABELS } from "@/lib/constants";
+import { TONE } from "@/lib/tones";
+import { intentLabel, platformName } from "@/lib/labels";
 import { cn } from "@/lib/utils";
 import type { PersonPost } from "@/lib/types";
 import { CaveatsCallout, Chips, ReplyRouteCard, SectionHeading, Signals, safeHref, type Cited } from "./dossier-parts";
@@ -69,8 +69,8 @@ export function DossierCard({ metadata, posts }: { metadata?: Record<string, unk
         {d.about && <p className="text-sm leading-relaxed text-foreground-soft break-words">{d.about}</p>}
         {(d.expertise?.length || d.interests?.length) ? (
           <div className="flex flex-wrap gap-1.5">
-            <Chips items={d.expertise} tone={TONE.indigo} />
-            <Chips items={d.interests} tone={TONE.teal} />
+            <Chips items={d.expertise} tone={TONE.neutral} />
+            <Chips items={d.interests} tone={TONE.neutral} />
           </div>
         ) : null}
         <Signals pains={d.pains} buying={d.buying_signals} tools={d.tools} posts={byId} />
@@ -97,12 +97,8 @@ export function PersonPosts({ posts, current }: { posts: PersonPost[]; current?:
             return (
               <li key={p.mention_id} className={cn("min-w-0 rounded-lg border px-3 py-2 text-sm", isCurrent ? "border-primary/40 bg-accent-soft/50" : "border-border")}>
                 <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-                  <span className={cn("rounded-full px-1.5 py-px text-[10px] font-medium capitalize", platformTone(p.platform))}>{p.platform}</span>
-                  {p.intent && (
-                    <span className={cn("rounded-full px-1.5 py-px text-[10px] font-medium", intentTone(p.intent))}>
-                      {INTENT_LABELS[p.intent] ?? p.intent.replace(/_/g, " ")}
-                    </span>
-                  )}
+                  <span className="font-medium text-foreground-soft">{platformName(p.platform)}</span>
+                  {p.intent && <span>· {intentLabel(p.intent)}</span>}
                   <span>{new Date(p.posted_at).toLocaleDateString()}</span>
                   {isCurrent && <span className="font-medium text-foreground">· this lead</span>}
                   {href && (

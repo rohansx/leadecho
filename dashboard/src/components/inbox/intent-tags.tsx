@@ -4,23 +4,14 @@ import { Button } from "@/components/ui/button";
 import { sendMentionFeedback } from "@/lib/api";
 import { QUERY_KEYS } from "@/lib/constants";
 import type { Mention } from "@/lib/types";
-import { tagTone, voteTone } from "@/lib/tones";
+import { TONE_NEUTRAL, voteTone } from "@/lib/tones";
+import { tagLabel } from "@/lib/labels";
 import { lastVote, VOTE_TEXT, voteAriaLabel, type Vote } from "@/lib/lead-vote";
 import { cn } from "@/lib/utils";
 
 // scoring: intent tag chips, sentiment marker and the Lead / Not a lead vote.
 
-// Coloured by what the tag means for a seller (see tagTone); noise stays neutral.
-
-const sentimentTone: Record<string, string> = {
-  positive: "text-green-600 dark:text-green-400",
-  neutral: "text-muted-foreground",
-  negative: "text-red-600 dark:text-red-400",
-};
-
-export function tagLabel(tag: string): string {
-  return tag.replace(/_/g, " ");
-}
+// Tags are facts behind a fold, so they stay neutral grey (colour means "act").
 
 interface TagChipsProps {
   tags?: string[];
@@ -37,7 +28,7 @@ export function TagChips({ tags, sentiment, max = 3 }: TagChipsProps) {
       {shown.map((t) => (
         <span
           key={t}
-          className={`px-2 py-0.5 rounded-full text-[10px] font-medium ${tagTone(t)}`}
+          className={`px-2 py-0.5 rounded-full text-[10px] font-medium ${TONE_NEUTRAL}`}
         >
           {tagLabel(t)}
         </span>
@@ -46,9 +37,7 @@ export function TagChips({ tags, sentiment, max = 3 }: TagChipsProps) {
         <span className="text-[10px] text-muted-foreground">+{list.length - shown.length}</span>
       )}
       {sentiment && (
-        <span className="text-[10px] text-muted-foreground">
-          <span className={sentimentTone[sentiment] ?? ""}>●</span> {sentiment}
-        </span>
+        <span className="text-[10px] text-muted-foreground">Tone: {sentiment}</span>
       )}
     </div>
   );

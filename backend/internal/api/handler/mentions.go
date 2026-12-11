@@ -32,6 +32,8 @@ var (
 		"action_required": true,
 		"auto_flowing":    true,
 		"escalations":     true,
+		"replied":         true, // answered: marked replied or a reply posted
+		"won":             true, // the lead's pipeline stage is converted
 		"all":             true,
 	}
 	validActionKinds = map[string]bool{

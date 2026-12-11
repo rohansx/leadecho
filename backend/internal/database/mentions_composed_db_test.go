@@ -3,6 +3,7 @@ package database
 import (
 	"context"
 	"os"
+	"slices"
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -136,5 +137,81 @@ RETURNING id::text`, ws, pid, status, score, platformMeta, posted, found).Scan(&
 	}
 	if int(sub.ReadyToSend) != len(ready) || int(sub.NeedsDraft) != len(needsDraft) || sub.NeedsReview != 0 || int(sub.Older) != len(older) {
 		t.Fatalf("subcounts = %+v, want %d ready, %d needing a draft, %d older", sub, len(ready), len(needsDraft), len(older))
+	}
+}
+
+// DB-backed: "replied" lists what the customer answered (marked replied or a
+// reply posted, archived included, spam not); "won" lists converted leads.
+func TestRepliedAndWonQueuesDB(t *testing.T) {
+	dsn := os.Getenv("LEADECHO_TEST_DATABASE_URL")
+	if dsn == "" {
+		t.Skip("LEADECHO_TEST_DATABASE_URL not set")
+	}
+	ctx := context.Background()
+	pool, err := pgxpool.New(ctx, dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	var ws string
+	if err := pool.QueryRow(ctx, `INSERT INTO workspaces (clerk_org_id, name, slug) VALUES ('rw-'||gen_random_uuid(), 'rw', 'rw-'||gen_random_uuid()) RETURNING id`).Scan(&ws); err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Exec(ctx, `DELETE FROM workspaces WHERE id = $1`, ws)
+
+	add := func(pid, status, reply, stage string) {
+		t.Helper()
+		var id string
+		if err := pool.QueryRow(ctx, `
+INSERT INTO mentions (workspace_id, platform, platform_id, url, content, status, engagement_metrics, keyword_matches)
+VALUES ($1, 'reddit', $2, 'https://x/'||$2, 'a post', $3::mention_status, '{}', '{}') RETURNING id::text`, ws, pid, status).Scan(&id); err != nil {
+			t.Fatalf("insert %s: %v", pid, err)
+		}
+		if reply != "" {
+			if _, err := pool.Exec(ctx, `INSERT INTO replies (mention_id, workspace_id, content, status) VALUES ($1, $2, 'hi', $3::reply_status)`, id, ws, reply); err != nil {
+				t.Fatalf("reply for %s: %v", pid, err)
+			}
+		}
+		if stage != "" {
+			if _, err := pool.Exec(ctx, `INSERT INTO leads (workspace_id, mention_id, stage) VALUES ($1, $2, $3::lead_stage)`, ws, id, stage); err != nil {
+				t.Fatalf("lead for %s: %v", pid, err)
+			}
+		}
+	}
+	add("marked", "replied", "", "")
+	add("posted", "new", "posted", "")
+	add("posted-archived", "archived", "posted", "converted")
+	add("drafted", "new", "draft", "")
+	add("spam-replied", "spam", "", "")
+	add("engaged", "new", "", "engaged")
+
+	q := New(pool)
+	ids := func(queue string) []string {
+		t.Helper()
+		rows, err := q.ListMentionsComposed(ctx, ListMentionsComposedParams{WorkspaceID: ws, Queue: queue, Lim: 50})
+		if err != nil {
+			t.Fatal(err)
+		}
+		out := make([]string, len(rows))
+		for i, r := range rows {
+			out[i] = r.PlatformID
+		}
+		slices.Sort(out)
+		return out
+	}
+	if got := ids("replied"); !slices.Equal(got, []string{"marked", "posted", "posted-archived"}) {
+		t.Fatalf("replied = %v", got)
+	}
+	if got := ids("won"); !slices.Equal(got, []string{"posted-archived"}) {
+		t.Fatalf("won = %v", got)
+	}
+	counts, err := q.CountMentionsByQueue(ctx, ws)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range counts {
+		if (c.Queue == "replied" && c.Count != 3) || (c.Queue == "won" && c.Count != 1) {
+			t.Fatalf("count %s = %d", c.Queue, c.Count)
+		}
 	}
 }
