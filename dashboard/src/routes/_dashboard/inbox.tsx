@@ -1,7 +1,7 @@
 import { CreditsBanner } from "@/components/billing/credits-banner";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useInfiniteQuery, useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { LeadList } from "@/components/inbox/lead-list";
@@ -26,7 +26,7 @@ import {
 import { INBOX_QUEUES, QUERY_KEYS } from "@/lib/constants";
 import { setupPollMs } from "@/lib/setup-status";
 import { isPostedRange, postedSince } from "@/lib/posted-range";
-import type { InboxQueueCountsResponse } from "@/lib/types";
+import type { InboxQueueCountsResponse, Mention } from "@/lib/types";
 
 const PAGE_SIZE = 30;
 
@@ -261,16 +261,26 @@ function InboxPage() {
     queryFn: () => getMention(id!),
     enabled: !!id && !isProposalsView && !isLoading && !inList,
   });
-  const selected = isProposalsView ? null : (inList ?? (linked && linked.id === id ? linked : null));
+  // The open lead's place in the list, kept when it leaves the queue (marked
+  // replied): it stays on screen without a flash, and Previous/Next go on from
+  // where it was.
+  const lastSlot = useRef<{ index: number; m: Mention } | null>(null);
+  useEffect(() => {
+    if (inList) lastSlot.current = { index: mentions.indexOf(inList), m: inList };
+  });
+  const kept = !inList && lastSlot.current?.m.id === id ? lastSlot.current : null;
+  const selected = isProposalsView ? null : (inList ?? (linked && linked.id === id ? linked : (kept?.m ?? null)));
   const selectedIndex = selected ? mentions.findIndex((m) => m.id === selected.id) : -1;
+  const prevIndex = selectedIndex >= 0 ? selectedIndex - 1 : kept ? kept.index - 1 : -1;
+  const nextIndex = selectedIndex >= 0 ? selectedIndex + 1 : kept ? kept.index : -1;
 
   const selectMention = (mentionId: string, tab?: DetailTab) =>
     setSearch({ id: mentionId, tab: tab === "overview" ? undefined : tab });
-  const goPrev = () => selectedIndex > 0 && selectMention(mentions[selectedIndex - 1].id);
+  const goPrev = () => prevIndex >= 0 && mentions[prevIndex] && selectMention(mentions[prevIndex].id);
   const goNext = () => {
-    if (selectedIndex < 0) return;
-    if (selectedIndex < mentions.length - 1) {
-      selectMention(mentions[selectedIndex + 1].id);
+    if (nextIndex < 0) return;
+    if (nextIndex < mentions.length) {
+      selectMention(mentions[nextIndex].id);
       return;
     }
     if (hasNextPage && !isFetchingNextPage) void fetchNextPage();
@@ -278,7 +288,7 @@ function InboxPage() {
 
   const advanceSelection = () => {
     if (!selected) return;
-    const nextId = mentions[selectedIndex + 1]?.id ?? mentions[selectedIndex - 1]?.id;
+    const nextId = mentions[nextIndex]?.id ?? mentions[prevIndex]?.id;
     setSearch({ id: nextId });
   };
 
@@ -447,11 +457,8 @@ function InboxPage() {
           mention={selected}
           onPrev={goPrev}
           onNext={goNext}
-          hasPrev={selectedIndex > 0}
-          hasNext={
-            selectedIndex >= 0 &&
-            (selectedIndex < mentions.length - 1 || Boolean(hasNextPage))
-          }
+          hasPrev={prevIndex >= 0 && prevIndex < mentions.length}
+          hasNext={nextIndex >= 0 && (nextIndex < mentions.length || Boolean(hasNextPage))}
           onArchive={handleArchive}
           archiving={archiveMutation.isPending}
           onFeedback={handleFeedback}

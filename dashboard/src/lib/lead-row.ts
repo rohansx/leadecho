@@ -10,7 +10,7 @@ export interface RowMention {
   status: string;
   platform: string;
   author_username: string | null;
-  person?: { name?: string; title?: string; bio?: string };
+  person?: { name?: string; title?: string; bio?: string; company?: string; employees?: string; has_email?: boolean };
   platform_metadata?: Record<string, unknown> | null;
   scoring_metadata?: Record<string, unknown> | null;
 }
@@ -34,9 +34,17 @@ export function rowWhere(m: RowMention): string {
   return platformName(m.platform);
 }
 
-/** Who wrote it, and the one fact that makes it worth a reply now. */
+/**
+ * Who wrote it (with their company and "email found" when enrichment has
+ * them, so email-first leads can be picked from the list), and the one fact
+ * that makes it worth a reply now.
+ */
 export function rowWho(m: RowMention): { who: string; why: string | null } {
-  const who = m.person?.name || (m.author_username ? `@${m.author_username}` : "Someone");
+  const p = m.person;
+  const company = p?.company?.trim() ? (p.employees ? `${p.company.trim()} (${p.employees})` : p.company.trim()) : null;
+  const who = [p?.name || (m.author_username ? `@${m.author_username}` : "Someone"), company, p?.has_email ? "email found" : null]
+    .filter(Boolean)
+    .join(" · ");
   const whyNow = m.scoring_metadata?.why_now;
   const why =
     (typeof whyNow === "string" && whyNow.trim() ? whyNow.trim() : null) ??

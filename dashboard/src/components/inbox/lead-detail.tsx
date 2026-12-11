@@ -28,10 +28,13 @@ import { Input } from "@/components/ui/input";
 import {
   approveReply,
   classifyMention,
+  createLead,
   createReply,
   draftReply,
   listReplies,
+  leadByMention,
   listResponseProfiles,
+  updateLeadStage,
   updateMentionStatus,
   updateReplyContent,
 } from "@/lib/api";
@@ -39,7 +42,8 @@ import { API_BASE_URL, QUERY_KEYS } from "@/lib/constants";
 import { TONE_ACT, TONE_DONE, TONE_NEUTRAL, TONE_WARN } from "@/lib/tones";
 import { intentLabel, openNeedLabel, platformName, replyState, TAB_LABEL } from "@/lib/labels";
 import { rowStrength } from "@/lib/lead-row";
-import type { Mention, Reply } from "@/lib/types";
+import type { LeadStage, Mention, Reply } from "@/lib/types";
+import { STAGES } from "@/lib/pipeline";
 import { TagChips, VoteButtons } from "@/components/inbox/intent-tags";
 import { SearchRankBadge } from "./search-rank-badge";
 import { lastVote, NOT_A_FIT_REASONS, notAFitNote } from "@/lib/lead-vote";
@@ -89,10 +93,12 @@ function OverviewTab({
   mention,
   onFeedback,
   onOpenPerson,
+  notAFit,
 }: {
   mention: Mention;
   onFeedback: (status: "spam" | "archived", reason?: string) => void;
   onOpenPerson: () => void;
+  notAFit: NotAFitMutation;
 }) {
   const queryClient = useQueryClient();
   const [localDraft, setDraft] = useState<Awaited<ReturnType<typeof draftReply>> | null>(null);
@@ -251,6 +257,13 @@ function OverviewTab({
   const statusTone = (s: string) => (s === "draft" ? TONE_ACT : s === "posted" ? TONE_DONE : s === "failed" ? TONE_WARN : TONE_NEUTRAL);
   const draftStyle = draft ? [draft.tone, draft.template_style?.replace(/_/g, " "), draft.awareness_level && (awarenessLabels[draft.awareness_level] ?? draft.awareness_level)].filter(Boolean).join(" · ") : "";
 
+  // A new draft (Redraft, another lead) closes the editor: Save would write
+  // the old text over it.
+  const draftId = draft?.reply?.id;
+  useEffect(() => {
+    setEditing(false);
+  }, [draftId]);
+
   const startEdit = () => {
     setEditText(replyBody);
     setEditError(null);
@@ -261,7 +274,7 @@ function OverviewTab({
     <div className="space-y-6 min-w-0">
       <LeadPost mention={mention} onOpenPerson={onOpenPerson} />
 
-      <WorthIt mention={mention} />
+      <WorthIt mention={mention} notAFit={notAFit} />
 
       <section className="min-w-0">
         <SectionHeading icon={CornerDownRight}>{companySignal ? "Your first message" : "Your reply"}</SectionHeading>
@@ -407,14 +420,14 @@ function OverviewTab({
                     {draftStyle && <p className="text-xs text-muted-foreground">{draftStyle}</p>}
                   </div>
                   {contactMismatch && (
-                    <p className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-foreground">
+                    <p role="alert" className={cn("rounded-lg px-3 py-2 text-xs", TONE_WARN)}>
                       Check this contact before sending: their profile lists {mention.person?.company}, not {signalCompany}. They may have moved, or this may be a different person.
                     </p>
                   )}
                   {communityRules && draft.reply.status === "draft" && !replied && (
                     <SubredditRulesBox rules={communityRules} warnings={ruleReply?.rule_warnings} />
                   )}
-                  {mention.platform === "hackernews" && draft.reply.status === "draft" && (
+                  {mention.platform === "hackernews" && draft.reply.status === "draft" && !replied && (
                     <p className="text-xs text-muted-foreground">
                       HN removes comments that read as AI-written. Use this as notes and write the reply yourself.
                     </p>
@@ -454,19 +467,14 @@ function OverviewTab({
                       </a>
                     )}
                     {postHref && !editing && (
-                      // Copy first (the clipboard needs this tab focused), then open
-                      // the post. Still a real link, so middle-click and "open in
-                      // new tab" work too.
+                      // The link opens the post itself (a real click, so no popup
+                      // blocker); the copy starts in the same click, while this tab
+                      // still has focus.
                       <a
                         href={postHref}
                         target="_blank"
                         rel="noopener noreferrer"
-                        onClick={async (e) => {
-                          if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey) return;
-                          e.preventDefault();
-                          await handleCopy(replyBody);
-                          window.open(postHref, "_blank", "noopener,noreferrer");
-                        }}
+                        onClick={() => void handleCopy(replyBody)}
                         className={cn(
                           "inline-flex h-7 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring/40",
                           replied ? "border border-border bg-card text-foreground hover:bg-accent" : "bg-primary text-primary-foreground shadow-xs hover:bg-primary-hover",
@@ -494,7 +502,7 @@ function OverviewTab({
                         {copied ? "Copied" : "Copy"}
                       </Button>
                     )}
-                    {draft.reply.status === "draft" && !editing && (
+                    {draft.reply.status === "draft" && !editing && !replied && (
                       <Button size="sm" variant="ghost" onClick={startEdit}>
                         <Pencil className="h-3.5 w-3.5" />
                         Edit
@@ -507,7 +515,7 @@ function OverviewTab({
                     </p>
                   )}
 
-                  {draft.reply.status === "draft" && (
+                  {draft.reply.status === "draft" && !replied && !editing && (
                     <details className="group border-t border-primary/20 pt-3">
                       <summary className="flex cursor-pointer select-none items-center gap-1.5 rounded text-xs font-medium text-foreground-soft hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring/40">
                         <Link2 className="h-3.5 w-3.5" />
@@ -583,6 +591,7 @@ function OverviewTab({
           </motion.div>
         )}
       </AnimatePresence>
+        <StageControl mention={mention} replied={replied} />
       </section>
       <LeadAssistant key={mention.id} mention={mention} />
     </div>
@@ -774,7 +783,7 @@ function SignalsPanel({ mention }: { mention: Mention }) {
  * scorer's reason) with the lead's strength in one word. The numbers and the
  * facts behind it fold under "Details".
  */
-function WorthIt({ mention }: { mention: Mention }) {
+function WorthIt({ mention, notAFit }: { mention: Mention; notAFit: NotAFitMutation }) {
   const verdict = leadVerdict(mention);
   const whyNow = typeof mention.scoring_metadata?.why_now === "string" ? mention.scoring_metadata.why_now.trim() : "";
   const sentence =
@@ -791,6 +800,9 @@ function WorthIt({ mention }: { mention: Mention }) {
           </span>{" "}
           {signalText(mention, sentence)}
         </p>
+        <div className="mt-3 border-t border-border pt-3">
+          <NotALead mention={mention} notAFit={notAFit} />
+        </div>
         <details className="group mt-3">
           <summary className="inline-flex cursor-pointer select-none items-center gap-1 rounded text-xs font-medium text-muted-foreground hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring/40">
             Details
@@ -812,6 +824,58 @@ function WorthIt({ mention }: { mention: Mention }) {
   );
 }
 
+/**
+ * Where the lead stands (to reply, replied, in conversation, won, not a fit).
+ * A post becomes a pipeline lead the first time its stage is set here.
+ */
+function StageControl({ mention, replied }: { mention: Mention; replied: boolean }) {
+  const queryClient = useQueryClient();
+  const key = [QUERY_KEYS.leadByMention, mention.id];
+  const { data: lead, isLoading, isError } = useQuery({ queryKey: key, queryFn: () => leadByMention(mention.id) });
+  const move = useMutation({
+    mutationFn: (stage: LeadStage) =>
+      lead
+        ? updateLeadStage(lead.id, stage)
+        : createLead({
+            mention_id: mention.id,
+            stage,
+            username: mention.author_username,
+            platform: mention.platform,
+            profile_url: mention.author_profile_url,
+            contact_name: mention.person?.name ?? null,
+          }),
+    onSuccess: (l) => {
+      queryClient.setQueryData(key, l);
+      for (const k of [QUERY_KEYS.mentions, QUERY_KEYS.mentionQueueCounts, "leads", "leadCounts", "analytics-funnel", "analytics-overview"]) {
+        queryClient.invalidateQueries({ queryKey: [k] });
+      }
+    },
+  });
+  if (isLoading || isError) return null;
+  // No pipeline entry yet: say what the post's own status says.
+  const value = lead?.stage ?? (replied ? "qualified" : "prospect");
+  return (
+    <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+      <label htmlFor={`stage-${mention.id}`}>Where it stands</label>
+      <select
+        id={`stage-${mention.id}`}
+        value={value}
+        disabled={move.isPending}
+        onChange={(e) => move.mutate(e.target.value as LeadStage)}
+        className="h-7 rounded-lg border border-border bg-card px-2 text-xs text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring/40"
+      >
+        {STAGES.map((s) => (
+          <option key={s.key} value={s.key}>{s.label}</option>
+        ))}
+      </select>
+      {move.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />}
+      {move.isError && (
+        <span role="alert" className="text-destructive">Couldn't save ({move.error.message || "network error"}).</span>
+      )}
+    </div>
+  );
+}
+
 /** Down vote with a reason, then archive with it: one sequence, owned by the inbox page. */
 export type NotAFitMutation = UseMutationResult<void, Error, { mentionId: string; note: string }>;
 
@@ -825,10 +889,10 @@ function NotALead({ mention, notAFit }: { mention: Mention; notAFit: NotAFitMuta
   const busy = notAFit.isPending && mine;
   return (
     <div className="space-y-2">
-      <p className="text-sm text-foreground-soft">
-        Tell LeadEcho whether this is the kind of person you want. It finds more like your leads and fewer like the rest. Keys: y = lead, n = not a lead.
-      </p>
-      <VoteButtons key={mention.id} mention={mention} shortcuts />
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+        <p className="text-xs text-muted-foreground">Is this someone you want? LeadEcho finds more like your yes votes.</p>
+        <VoteButtons key={mention.id} mention={mention} shortcuts />
+      </div>
       {lastVote(mention) === "down" && mention.status !== "archived" && (
         <div role="group" aria-label="Why not? Archives the lead" className="flex flex-wrap items-center gap-1">
           <span className="text-xs text-muted-foreground">Why not?</span>
@@ -918,12 +982,7 @@ export function LeadDetail({
   onTabChange: (tab: DetailTab) => void;
 }) {
   const setTab = onTabChange;
-  // Votes fold open by themselves after a "Not a lead", where its reasons are.
-  const downVoted = mention ? lastVote(mention) === "down" && mention.status !== "archived" : false;
-  // Remembered per lead, so the next lead starts from its own default.
-  const [votes, setVotes] = useState<{ id: string; open: boolean } | null>(null);
   const mentionId = mention?.id;
-  const votesOpen = votes && votes.id === mentionId ? votes.open : downVoted;
   // A deep link or the author's name opens a fold: bring it into view.
   useEffect(() => {
     if (tab !== "overview") document.getElementById(`lead-${tab}`)?.scrollIntoView({ block: "start", behavior: "smooth" });
@@ -996,16 +1055,13 @@ export function LeadDetail({
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.15 }}
         >
-          <OverviewTab mention={mention} onFeedback={onFeedback} onOpenPerson={() => setTab("person360")} />
+          <OverviewTab mention={mention} onFeedback={onFeedback} onOpenPerson={() => setTab("person360")} notAFit={notAFit} />
           <div className="space-y-2">
             <Fold {...fold("person360")}>
               <Person360Tab mentionId={mention.id} platform={mention.platform} />
             </Fold>
             <Fold {...fold("thread")}>
               <ThreadTab mentionId={mention.id} />
-            </Fold>
-            <Fold id="lead-votes" title="Not a lead?" open={votesOpen} onToggle={(open) => setVotes({ id: mention.id, open })}>
-              <NotALead mention={mention} notAFit={notAFit} />
             </Fold>
           </div>
         </motion.div>

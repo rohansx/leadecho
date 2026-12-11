@@ -25,6 +25,8 @@ test("valueSentence says who asked and what is ready", () => {
   assert.equal(valueSentence(undefined, funnel(3, 0)).headline, "3 people asked for something like what you sell this week. No replies are ready yet.");
   assert.equal(valueSentence(undefined, funnel(3, 0)).sub, "");
   assert.equal(valueSentence("Acme", funnel(0, 0)).headline, null);
+  // People, not posts: one person with two posts asked once.
+  assert.equal(valueSentence("Acme", { ...funnel(4, 1), people: 3 }).headline, "3 people asked for something like Acme this week. 1 reply is ready.");
 });
 
 test("clearTime", () => {

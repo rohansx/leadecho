@@ -206,6 +206,7 @@ func NewRouter(logger zerolog.Logger, db *pgxpool.Pool, redis *goredis.Client, c
 			leads := handler.NewLeadHandler(queries, crm)
 			r.Get("/leads", leads.List)
 			r.Get("/leads/counts", leads.Counts)
+			r.Get("/leads/by-mention/{mentionId}", leads.ByMention)
 			r.Get("/leads/{id}", leads.Get)
 			r.Post("/leads", leads.Create)
 			r.Patch("/leads/{id}/stage", leads.UpdateStage)

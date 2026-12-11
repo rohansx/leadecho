@@ -61,6 +61,8 @@ export interface IdleKeyword {
 export interface OverviewFunnel {
   found: number;
   worth_replying: number;
+  /** How many people wrote the worth-replying posts (one person, two posts = 1). */
+  people?: number;
   reply_ready: number;
   replied: number;
 }
@@ -124,9 +126,10 @@ export function clearTime(ready: number): string {
  * headline is null when nobody asked this week (the page shows its empty state).
  */
 export function valueSentence(productName: string | undefined, f: OverviewFunnel): { headline: string | null; sub: string } {
-  if (f.worth_replying <= 0) return { headline: null, sub: "" };
+  const people = f.people ?? f.worth_replying;
+  if (people <= 0) return { headline: null, sub: "" };
   const product = productName?.trim() || "what you sell";
-  const asked = `${f.worth_replying === 1 ? "1 person" : `${f.worth_replying} people`} asked for something like ${product} this week.`;
+  const asked = `${people === 1 ? "1 person" : `${people} people`} asked for something like ${product} this week.`;
   const ready = f.reply_ready === 0 ? "No replies are ready yet." : `${plural(f.reply_ready, "reply is", "replies are")} ready.`;
   return { headline: `${asked} ${ready}`, sub: clearTime(f.reply_ready) };
 }

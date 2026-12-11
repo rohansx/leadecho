@@ -45,9 +45,9 @@ function MoveRow({ move }: { move: CompetitorMove }) {
   const high = move.importance === "high";
   const source = move.urls.find(isHttp);
   return (
-    <li className={cn("border-l-2 pl-3", high ? "border-amber-500" : "border-border")}>
+    <li className={cn("border-l-2 pl-3", high ? "border-foreground/50" : "border-border")}>
       <p className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
-        {high && <span className="rounded-full border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 font-medium text-amber-700 dark:text-amber-300">Important</span>}
+        {high && <span className="rounded-full border border-foreground/30 px-2 py-0.5 font-medium text-foreground">Important</span>}
         <span className="font-medium text-foreground">{MOVE_LABEL[move.kind]}</span>
         <span>{shortDate(move.at)}</span>
         {source && (

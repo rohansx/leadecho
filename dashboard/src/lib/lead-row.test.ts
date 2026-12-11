@@ -39,6 +39,8 @@ test("rowWho: why_now, then open need, then their title; handle when no name", (
     why: "CTO",
   });
   assert.deepEqual(rowWho({ ...base, author_username: null }), { who: "Someone", why: null });
+  assert.equal(rowWho({ ...base, person: { name: "Ana", company: "Acme", employees: "50", has_email: true } }).who, "Ana · Acme (50) · email found");
+  assert.equal(rowWho({ ...base, person: { company: " " } }).who, "@sam");
 });
 
 test("shortAge", () => {

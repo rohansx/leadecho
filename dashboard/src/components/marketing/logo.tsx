@@ -22,7 +22,7 @@ export function LogoMark({ className }: { className?: string }) {
 }
 
 /** Mark + wordmark. The one brand lockup used everywhere in the app and site. */
-export function Logo({ className, to = "/" }: { className?: string; to?: "/" | "/inbox" }) {
+export function Logo({ className, to = "/" }: { className?: string; to?: "/" | "/inbox" | "/overview" }) {
   return (
     <Link
       to={to}

@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 import { leadStrength } from "@/lib/labels";
 import { leadAge } from "@/lib/lead-age";
 import { BAR_ACT } from "@/lib/tones";
+import { safeHttpUrl } from "@/lib/outreach";
 import { OVERVIEW_KEY, getOverview } from "@/lib/overview-api";
 import {
   barWidth,
@@ -216,7 +217,7 @@ function MoreThisWeek({ o }: { o: Overview }) {
               {people.map((l) => (
                 <a
                   key={l.mention_id}
-                  href={l.url}
+                  href={safeHttpUrl(l.url)}
                   target="_blank"
                   rel="noreferrer noopener"
                   className="flex items-start gap-2.5 px-4 py-2.5 first:rounded-t-xl last:rounded-b-xl hover:bg-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"

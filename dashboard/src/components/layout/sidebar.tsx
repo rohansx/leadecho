@@ -7,7 +7,7 @@ import { INBOX_QUEUES, QUERY_KEYS } from "@/lib/constants";
 import { Logo } from "@/components/marketing/logo";
 import { Sun, Inbox, Lightbulb, SlidersHorizontal, Sparkles, Zap, Users, Bell, ChevronRight, ShieldCheck, X } from "lucide-react";
 import { opsMe } from "@/lib/ops-api";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AccountMenu } from "./account-menu";
 
 // Four places a founder needs: today's work, the leads, what the market says,
@@ -50,6 +50,8 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
   const { data: isOps } = useQuery({ queryKey: ["ops", "me"], queryFn: opsMe, retry: false, staleTime: 5 * 60_000 });
   // Folded unless you are on one of its pages.
   const [showMore, setMoreOpen] = useState(() => moreItems.some((i) => pathname.startsWith(i.to)));
+  // Phones: the closed drawer is off-screen, so keep it out of Tab and screen readers too.
+  const phone = usePhone();
 
   return (
     <>
@@ -62,9 +64,10 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
         open ? "translate-x-0 shadow-lg" : "-translate-x-full",
       )}
       aria-label="Main navigation"
+      inert={phone && !open}
     >
       <div className="flex h-[var(--header-height)] min-w-0 shrink-0 items-center justify-between px-[18px]">
-        <Logo to="/inbox" className="min-w-0 gap-2.5 text-base [&>svg]:size-5 [&>svg]:shrink-0 [&>svg]:overflow-visible" />
+        <Logo to="/overview" className="min-w-0 gap-2.5 text-base [&>svg]:size-5 [&>svg]:shrink-0 [&>svg]:overflow-visible" />
         <button type="button" onClick={onClose} aria-label="Close menu" className="flex size-7 items-center justify-center rounded-lg text-muted-foreground hover:bg-accent md:hidden">
           <X className="h-4 w-4" />
         </button>
@@ -116,8 +119,9 @@ function NavLink({ item, pathname, badge = 0 }: { item: NavItem; pathname: strin
     <Link
       to={item.to}
       data-tour={`nav-${item.to.slice(1)}`}
+      aria-current={isActive ? "page" : undefined}
       className={cn(
-        "relative flex h-9 md:h-7 items-center gap-2 rounded-md px-2 text-[13px] transition-colors duration-150",
+        "relative flex h-9 md:h-7 items-center gap-2 rounded-md px-2 text-[13px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60",
         isActive ? "font-medium text-foreground" : "text-muted-foreground hover:bg-accent hover:text-foreground",
       )}
     >
@@ -132,7 +136,7 @@ function NavLink({ item, pathname, badge = 0 }: { item: NavItem; pathname: strin
       <span className="relative z-10 flex-1">{item.label}</span>
       {badge > 0 && (
         <span
-          aria-label={`${badge} leads ready`}
+          aria-label={`${badge} ${badge === 1 ? "lead needs" : "leads need"} you`}
           className="relative z-10 min-w-5 rounded-md bg-accent-soft px-1.5 py-px text-center text-[11px] font-medium text-primary-ink tabular-nums"
         >
           {badge}
@@ -140,4 +144,17 @@ function NavLink({ item, pathname, badge = 0 }: { item: NavItem; pathname: strin
       )}
     </Link>
   );
+}
+
+/** True below the md breakpoint, where the sidebar is a drawer. */
+function usePhone(): boolean {
+  const query = "(max-width: 767px)";
+  const [phone, setPhone] = useState(() => typeof window !== "undefined" && window.matchMedia(query).matches);
+  useEffect(() => {
+    const mq = window.matchMedia(query);
+    const on = () => setPhone(mq.matches);
+    mq.addEventListener("change", on);
+    return () => mq.removeEventListener("change", on);
+  }, []);
+  return phone;
 }

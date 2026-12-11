@@ -22,7 +22,6 @@ import { ReplyPayoffCard } from "@/components/analytics/reply-payoff-card";
 import {
   TrendingUp,
   MessageSquare,
-  Users,
   Zap,
   Send,
   Target,
@@ -41,6 +40,29 @@ import { stageLabel } from "@/lib/pipeline";
 const BAR_DONE = BAR.emerald;
 // Every count here covers the last 30 days; links open the Inbox on the same window.
 const INBOX_30D = { queue: "all", posted: "30d" } as const;
+
+// The Leads queue each pipeline stage lives in. "" = the main queue (still to
+// reply); "Not a fit" (lost) has none.
+const STAGE_QUEUE: Record<string, string | undefined> = { prospect: "", qualified: "replied", engaged: "replied", converted: "won" };
+
+function StageRow({ stage, count, pct }: { stage: string; count: number; pct: number }) {
+  const row = (
+    <>
+      <span className="w-24 shrink-0 text-sm">{stageLabel(stage)}</span>
+      <div className="flex-1 h-2 bg-secondary rounded-full overflow-hidden">
+        <div className={`h-full rounded-full ${stage === "converted" ? BAR_DONE : "bg-foreground/30"}`} style={{ width: `${count ? Math.max(pct, 2) : 0}%` }} />
+      </div>
+      <span className="w-10 text-right text-xs font-medium tabular-nums">{count}</span>
+    </>
+  );
+  const queue = STAGE_QUEUE[stage];
+  if (queue === undefined) return <div className="flex items-center gap-3">{row}</div>;
+  return (
+    <Link to="/inbox" search={queue ? { queue } : {}} className="flex items-center gap-3 rounded-md transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60">
+      {row}
+    </Link>
+  );
+}
 const rowLink = "-mx-2 block rounded-md px-2 py-1 transition-colors hover:bg-accent";
 
 // The backend's score bands (ScoringPrecisionByBand); all three always show.
@@ -104,9 +126,9 @@ export function AnalyticsPage() {
   const stats = [
     { label: "Posts found", value: overview?.mentions_30d, icon: MessageSquare, to: "/inbox", search: INBOX_30D },
     { label: "Not opened yet", value: overview?.mentions_new, icon: Zap, to: "/inbox", search: { queue: "all", status: "new" } },
-    { label: "Leads followed up", value: overview?.total_leads, icon: Users, to: "/inbox" },
+    // Same rule as Today's "You replied" and the Replied queue.
+    { label: "You replied", value: overview?.replied_30d, icon: Send, to: "/inbox", search: { queue: "replied" } },
     { label: "Won", value: overview?.converted_leads, icon: TrendingUp, to: "/inbox", search: { queue: "won" } },
-    { label: "Replies posted", value: overview?.replies_posted, icon: Send },
     { label: "Keywords on", value: overview?.active_keywords, icon: Target, to: "/setup", search: { view: "keywords" } },
   ] as const;
 
@@ -129,7 +151,7 @@ export function AnalyticsPage() {
         {stats.map((s) => {
           const Icon = s.icon;
           const card = (
-            <Card className={"to" in s ? "h-full transition-colors hover:border-foreground/20 hover:bg-accent/40" : "h-full"}>
+            <Card className="h-full transition-colors hover:border-foreground/20 hover:bg-accent/40">
               <CardContent className="p-4">
                 <div className="flex items-center justify-between text-muted-foreground">
                   <span className="text-xs font-medium">{s.label}</span>
@@ -141,10 +163,10 @@ export function AnalyticsPage() {
               </CardContent>
             </Card>
           );
-          return "to" in s ? (
-            <Link key={s.label} to={s.to} search={"search" in s ? s.search : undefined}>{card}</Link>
-          ) : (
-            <div key={s.label}>{card}</div>
+          return (
+            <Link key={s.label} to={s.to} search={s.search} className="rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60">
+              {card}
+            </Link>
           );
         })}
       </div>
@@ -196,8 +218,8 @@ export function AnalyticsPage() {
           <CardContent>
             <div className="grid grid-cols-2 gap-3">
               {[
-                { label: "Approved", value: attribution?.replies_approved },
-                { label: "Posted", value: attribution?.replies_posted },
+                { label: "Queued for the extension", value: attribution?.replies_approved },
+                { label: "Sent by the extension", value: attribution?.replies_posted },
                 { label: "Link clicks", value: attribution?.utm_clicks },
                 { label: "Signups", value: attribution?.utm_signups },
               ].map((item) => (
@@ -273,13 +295,7 @@ export function AnalyticsPage() {
               const max = Math.max(...(funnel ?? []).map((f) => f.count), 1);
               const pct = (count / max) * 100;
               return (
-                <Link key={stage} to="/inbox" search={{ queue: stage === "converted" ? "won" : "replied" }} className="flex items-center gap-3 rounded-md transition-opacity hover:opacity-80">
-                  <span className="w-24 shrink-0 text-sm">{stageLabel(stage)}</span>
-                  <div className="flex-1 h-2 bg-secondary rounded-full overflow-hidden">
-                    <div className={`h-full rounded-full ${stage === "converted" ? BAR_DONE : "bg-foreground/30"}`} style={{ width: `${count ? Math.max(pct, 2) : 0}%` }} />
-                  </div>
-                  <span className="w-10 text-right text-xs font-medium tabular-nums">{count}</span>
-                </Link>
+                <StageRow key={stage} stage={stage} count={count} pct={pct} />
               );
             })}
           </CardContent>

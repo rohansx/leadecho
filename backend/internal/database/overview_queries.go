@@ -29,6 +29,7 @@ SELECT m.id::text, m.platform::text, COALESCE(m.author_username, ''), LEFT(COALE
        EXISTS (SELECT 1 FROM replies r WHERE r.mention_id = m.id AND r.status = 'draft')
 FROM mentions m
 WHERE m.workspace_id = $1 AND COALESCE(m.platform_created_at, m.created_at) >= $2 AND m.status = 'new' AND m.relevance_score >= $3
+  AND `+leadRowSQL("m.")+`
   AND (NOT $5 OR EXISTS (SELECT 1 FROM replies r WHERE r.mention_id = m.id AND r.status = 'draft'))
 ORDER BY m.relevance_score DESC, m.created_at DESC
 LIMIT $4`, workspaceID, since, minScore, limit, draftedOnly)
@@ -93,38 +94,45 @@ func (q *Queries) CountOverviewWaiting(ctx context.Context, workspaceID string, 
 SELECT count(*)::int,
        count(*) FILTER (WHERE EXISTS (SELECT 1 FROM replies r WHERE r.mention_id = m.id AND r.status = 'draft'))::int
 FROM mentions m
-WHERE m.workspace_id = $1 AND COALESCE(m.platform_created_at, m.created_at) >= $2 AND m.status = 'new' AND m.relevance_score >= $3`,
+WHERE m.workspace_id = $1 AND COALESCE(m.platform_created_at, m.created_at) >= $2 AND m.status = 'new' AND m.relevance_score >= $3
+  AND `+leadRowSQL("m.")+``,
 		workspaceID, since, minScore).Scan(&waiting, &drafted)
 	return waiting, drafted, err
 }
 
-// OverviewFunnel is the week's results, step by step, over the posts stored
-// since `since`: found, worth replying (at or above the lead line, not voted
-// away), reply ready (a draft waiting, not yet replied) and replied (marked
-// replied or a reply posted).
+// OverviewFunnel is the week's results, step by step, over the posts written
+// since `since` (the date the Leads list and "Reply to these today" use):
+// found (not spam or archived), worth replying (a lead by the Leads queue's
+// rule, IsLead), people (the distinct authors of those), reply ready (a lead
+// nobody acted on with a draft waiting, as in ListOverviewLeads) and replied
+// (the replied queue's rule: marked replied or a reply posted).
 type OverviewFunnel struct {
 	Found         int `json:"found"`
 	WorthReplying int `json:"worth_replying"`
+	People        int `json:"people"`
 	ReplyReady    int `json:"reply_ready"`
 	Replied       int `json:"replied"`
 }
 
-// CountOverviewFunnel counts the OverviewFunnel steps. Hand-written.
+// CountOverviewFunnel counts the OverviewFunnel steps. minScore is the
+// workspace's lead line, as for ListOverviewLeads. Hand-written.
 func (q *Queries) CountOverviewFunnel(ctx context.Context, workspaceID string, since time.Time, minScore float64) (OverviewFunnel, error) {
 	var f OverviewFunnel
 	err := q.db.QueryRow(ctx, `
 WITH m AS (
-  SELECT m.status,
-         m.relevance_score >= $3 AND m.status NOT IN ('spam', 'archived') AS lead,
+  SELECT m.status, COALESCE(NULLIF(lower(m.author_username), ''), m.id::text) AS who,
+         m.status NOT IN ('spam', 'archived') AND m.relevance_score >= $3 AND `+leadRowSQL("m.")+` AS lead,
          EXISTS (SELECT 1 FROM replies r WHERE r.mention_id = m.id AND r.status = 'draft') AS drafted,
          EXISTS (SELECT 1 FROM replies r WHERE r.mention_id = m.id AND r.status = 'posted') AS posted
-  FROM mentions m WHERE m.workspace_id = $1 AND m.created_at >= $2
+  FROM mentions m
+  WHERE m.workspace_id = $1 AND COALESCE(m.platform_created_at, m.created_at) >= $2 AND m.status NOT IN ('spam', 'archived')
 )
 SELECT count(*)::int,
        count(*) FILTER (WHERE lead)::int,
-       count(*) FILTER (WHERE lead AND drafted AND status <> 'replied' AND NOT posted)::int,
-       count(*) FILTER (WHERE lead AND (status = 'replied' OR posted))::int
-FROM m`, workspaceID, since, minScore).Scan(&f.Found, &f.WorthReplying, &f.ReplyReady, &f.Replied)
+       count(DISTINCT who) FILTER (WHERE lead)::int,
+       count(*) FILTER (WHERE lead AND status = 'new' AND drafted)::int,
+       count(*) FILTER (WHERE status = 'replied' OR posted)::int
+FROM m`, workspaceID, since, minScore).Scan(&f.Found, &f.WorthReplying, &f.People, &f.ReplyReady, &f.Replied)
 	return f, err
 }
 
@@ -193,4 +201,17 @@ ORDER BY count(m.id) DESC, k.term`, workspaceID, since, minScore, olderThan)
 		out = append(out, k)
 	}
 	return out, rows.Err()
+}
+
+// CountReplied30d counts the posts written in the last 30 days that you
+// answered, by the replied queue's rule (repliedPredicate): marked replied or
+// a reply posted. Today's "You replied" counts the same thing over a week.
+// Hand-written.
+func (q *Queries) CountReplied30d(ctx context.Context, workspaceID string) (int32, error) {
+	var n int32
+	err := q.db.QueryRow(ctx, `
+SELECT count(*)::int FROM mentions
+WHERE workspace_id = $1 AND COALESCE(platform_created_at, created_at) >= NOW() - INTERVAL '30 days'
+  AND `+repliedPredicate(), workspaceID).Scan(&n)
+	return n, err
 }

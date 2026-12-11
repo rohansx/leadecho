@@ -170,12 +170,16 @@ var leadIntents = []IntentType{IntentTypeBuySignal, IntentTypeRecommendationAsk,
 // company signals at the balanced line (LeadLine). Every query using it binds
 // the workspace id as $1: the line is then looked up once, where a per-row
 // lookup cost ~80ms on a 40k-mention workspace.
-func leadIntentPredicate() string {
+func leadIntentPredicate() string { return leadRowSQL("") }
+
+// leadRowSQL is IsLead as SQL: col prefixes the row's columns ("" or "m."),
+// and $1 must be the workspace id.
+func leadRowSQL(col string) string {
 	names := make([]string, len(leadIntents))
 	for i, in := range leadIntents {
 		names[i] = "'" + string(in) + "'"
 	}
-	return fmt.Sprintf("%s AND intent IN (%s)", leadScoreSQL("", "$1"), strings.Join(names, ", "))
+	return fmt.Sprintf("%s AND %sintent IN (%s)", leadScoreSQL(col, "$1"), col, strings.Join(names, ", "))
 }
 
 // IsLead is the same rule for a row in hand; postLine is the workspace's

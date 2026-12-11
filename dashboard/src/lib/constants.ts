@@ -104,6 +104,7 @@ export const QUERY_KEYS = {
   mentionsPerPlatform: "mentionsPerPlatform",
   replies: "replies",
   person360: "person360",
+  leadByMention: "leadByMention",
   scoringPrecision: "scoringPrecision",
   replyAttribution: "replyAttribution",
   replyPayoff: "replyPayoff",

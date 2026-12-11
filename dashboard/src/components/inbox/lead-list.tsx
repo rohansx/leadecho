@@ -2,6 +2,7 @@ import { motion } from "motion/react";
 import { stripMarkdown } from "@/lib/markdown";
 import { RefreshCw, Search, X } from "lucide-react";
 import { useEffect, useRef } from "react";
+import { Link } from "@tanstack/react-router";
 import type { HumanProposal, InboxQueueCountsResponse, Mention } from "@/lib/types";
 import { ACTION_KINDS, INBOX_QUEUES, INTENT_TAGS, MENTION_STATUSES, SENTIMENTS } from "@/lib/constants";
 import { POSTED_RANGES, postedSince } from "@/lib/posted-range";
@@ -220,7 +221,11 @@ export function LeadList({
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
             {/* sources: CSV export of the current view */}
-            {queueFilter !== INBOX_QUEUES.PROPOSALS && (
+            {/* Replied and won: the people you're talking to, with their stage and contact details. */}
+            {(queueFilter === INBOX_QUEUES.REPLIED || queueFilter === INBOX_QUEUES.WON) && (
+              <ExportCsvButton kind="leads" params={{ stage: queueFilter === INBOX_QUEUES.WON ? "converted" : undefined }} />
+            )}
+            {queueFilter !== INBOX_QUEUES.PROPOSALS && queueFilter !== INBOX_QUEUES.REPLIED && queueFilter !== INBOX_QUEUES.WON && (
               <ExportCsvButton
                 kind="mentions"
                 params={
@@ -433,8 +438,8 @@ export function LeadList({
             <p className="mb-2 text-sm font-medium">{setup.finished_empty ? "No leads yet" : "Finding your first leads"}</p>
             <SetupChecklist status={setup} />
             {agentNeedsAI && (
-              <p className="mt-2 text-xs text-orange-600 dark:text-orange-400">
-                No AI key configured: posts are not scored. Add one in Settings → AI Router.
+              <p className="mt-2 text-xs text-destructive">
+                Posts can't be rated yet: add an AI key in <Link to="/settings" search={{ tab: "ai" }} className="underline underline-offset-2">Settings → AI providers</Link>.
               </p>
             )}
           </div>
@@ -442,48 +447,27 @@ export function LeadList({
 
         {!isLoading && !isProposalsView && mentions.length === 0 && !waitingForFirstLead && (
           <div className="p-6 text-center text-sm text-muted-foreground space-y-4">
-            {/* Agent status indicator — shown when no mentions yet but agent is active */}
+            {/* Watching, nothing found yet: say what LeadEcho is doing for them. */}
             {agentActive && totalMentions === 0 && (
-              <div className="space-y-3 py-4">
-                <div className="flex items-center justify-center gap-2">
-                  <span className="relative flex h-3 w-3">
-                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-muted-foreground opacity-60"></span>
-                    <span className="relative inline-flex h-3 w-3 rounded-full bg-muted-foreground"></span>
-                  </span>
-                  <span className="text-foreground font-medium text-sm">Agent is live & scanning</span>
-                </div>
-                <div className="space-y-1 text-xs text-muted-foreground">
-                  <p>
-                    Monitoring <span className="text-foreground-soft font-medium">{activeKeywordCount}</span>{" "}
-                    {activeKeywordCount === 1 ? "keyword" : "keywords"} across platforms
+              <div className="space-y-1 py-4">
+                <p className="text-sm font-medium text-foreground">LeadEcho is looking for people who need what you sell</p>
+                <p className="text-xs">
+                  It checks your {activeKeywordCount} {activeKeywordCount === 1 ? "search" : "searches"} every few minutes. New leads show up here by themselves.
+                </p>
+                {agentNeedsAI && (
+                  <p className="text-xs text-destructive">
+                    Posts can't be rated yet: add an AI key in <Link to="/settings" search={{ tab: "ai" }} className="underline underline-offset-2">Settings → AI providers</Link>.
                   </p>
-                  <p>Scans every 5 minutes · Next results will appear automatically</p>
-                  {agentNeedsAI && (
-                    <p className="text-orange-600 dark:text-orange-400 mt-2">
-                      ⚠ No AI key configured — mentions won't be scored.
-                      Add one in Settings → AI Router.
-                    </p>
-                  )}
-                </div>
+                )}
               </div>
             )}
-            {/* Agent active but all mentions are filtered out in this view */}
-            {agentActive && totalMentions !== undefined && totalMentions > 0 && (
-              <div className="flex items-center justify-center gap-2 py-2">
-                <span className="relative flex h-2.5 w-2.5">
-                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-muted-foreground opacity-40"></span>
-                  <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-muted-foreground"></span>
-                </span>
-                <span className="text-xs text-muted-foreground">
-                  Agent active · {totalMentions.toLocaleString()} mention{totalMentions === 1 ? "" : "s"} found
-                </span>
-              </div>
-            )}
-            {/* No keywords configured — agent not running */}
+            {/* Nothing to search for yet. */}
             {!agentActive && totalMentions === 0 && (
               <div className="space-y-2 py-4">
-                <p className="text-muted-foreground">No keywords configured.</p>
-                <p className="text-xs">Go to Settings → Keywords to start monitoring.</p>
+                <p className="text-sm font-medium text-foreground">Tell LeadEcho what to listen for</p>
+                <p className="text-xs">
+                  Add a few words your buyers use in <Link to="/setup" search={{ view: "keywords" }} className="underline underline-offset-2">Setup → What to listen for</Link>, and leads start arriving within a day.
+                </p>
               </div>
             )}
             {emptyMessage(queueFilter, actionKind)}

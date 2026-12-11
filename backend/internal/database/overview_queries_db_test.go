@@ -48,8 +48,8 @@ func TestOverviewQueriesDB(t *testing.T) {
 	}
 	post := func(pid, kw, platform, status string, score any) string {
 		var id string
-		if err := pool.QueryRow(ctx, `INSERT INTO mentions (workspace_id, keyword_id, platform, platform_id, url, title, content, status, relevance_score)
-VALUES ($1, $2, $3::platform_type, $4, 'https://x/'||$4, 'title '||$4, 'body', $5::mention_status, $6) RETURNING id`, ws.ID, kw, platform, pid, status, score).Scan(&id); err != nil {
+		if err := pool.QueryRow(ctx, `INSERT INTO mentions (workspace_id, keyword_id, platform, platform_id, url, title, content, status, relevance_score, intent)
+VALUES ($1, $2, $3::platform_type, $4, 'https://x/'||$4, 'title '||$4, 'body', $5::mention_status, $6, 'buy_signal') RETURNING id`, ws.ID, kw, platform, pid, status, score).Scan(&id); err != nil {
 			t.Fatal(err)
 		}
 		return id
@@ -68,6 +68,12 @@ VALUES ($1, $2, $3::platform_type, $4, 'https://x/'||$4, 'title '||$4, 'body', $
 	stale := post("p8", good, "reddit", "new", 9.9)
 	exec(`UPDATE mentions SET platform_created_at = now() - interval '21 days' WHERE id = $1`, stale)
 
+	// Only talking about the space: scores high, but nobody asked for anything.
+	general := post("p9", good, "reddit", "new", 9.6)
+	exec(`UPDATE mentions SET intent = 'general' WHERE id = $1`, general)
+	// One person, two posts: one person asked.
+	exec(`UPDATE mentions SET author_username = 'sam' WHERE platform_id IN ('p1', 'p2') AND workspace_id = $1`, ws.ID)
+
 	since := time.Now().Add(-7 * 24 * time.Hour)
 	leads, err := q.ListOverviewLeads(ctx, ws.ID, since, LeadMinScore, 5, false)
 	if err != nil || len(leads) != 2 || leads[0].MentionID != best || !leads[0].HasDraft || leads[1].HasDraft {
@@ -76,9 +82,10 @@ VALUES ($1, $2, $3::platform_type, $4, 'https://x/'||$4, 'title '||$4, 'body', $
 	if ready, err := q.ListOverviewLeads(ctx, ws.ID, since, LeadMinScore, 5, true); err != nil || len(ready) != 1 || ready[0].MentionID != best {
 		t.Fatalf("ready = %+v, %v; want only p1", ready, err)
 	}
-	// Found 8 (p1-p8); worth replying p1, p2, p3, p7, p8 (p6 archived);
+	// Found 7 (p6 archived, p8 written three weeks ago); worth replying p1,
+	// p2, p3, p7 (p9 asks for nothing) from 3 people (sam wrote p1 and p2);
 	// ready p1; replied p3, p7.
-	if f, err := q.CountOverviewFunnel(ctx, ws.ID, since, LeadMinScore); err != nil || f != (OverviewFunnel{Found: 8, WorthReplying: 5, ReplyReady: 1, Replied: 2}) {
+	if f, err := q.CountOverviewFunnel(ctx, ws.ID, since, LeadMinScore); err != nil || f != (OverviewFunnel{Found: 7, WorthReplying: 4, People: 3, ReplyReady: 1, Replied: 2}) {
 		t.Fatalf("funnel = %+v, %v", f, err)
 	}
 	if waiting, drafted, err := q.CountOverviewWaiting(ctx, ws.ID, since, LeadMinScore); err != nil || waiting != 2 || drafted != 1 {
@@ -89,7 +96,7 @@ VALUES ($1, $2, $3::platform_type, $4, 'https://x/'||$4, 'title '||$4, 'body', $
 		t.Fatalf("yield = %+v, %v", yield, err)
 	}
 	for _, y := range yield {
-		if (y.Platform == "reddit" && (y.Posts != 6 || y.Leads != 5)) || (y.Platform == "devto" && (y.Posts != 2 || y.Leads != 0)) {
+		if (y.Platform == "reddit" && (y.Posts != 7 || y.Leads != 6)) || (y.Platform == "devto" && (y.Posts != 2 || y.Leads != 0)) {
 			t.Errorf("yield %+v", y)
 		}
 	}

@@ -20,7 +20,9 @@ export function SubredditRulesBox({ rules, warnings }: { rules: CommunityRules; 
   ].filter(Boolean) as [string, string][];
   // Closed warnings, per subreddit, until the page reloads.
   const [closed, setClosed] = useState<string[]>([]);
-  const open = warnings?.filter((w) => !closed.includes(`${rules.subreddit}:${w.code}`));
+  // "Rules unknown" is uncertainty, not a problem: the quiet link (or "Not
+  // stated" in the box) says it; red is kept for a rule the reply breaks.
+  const open = warnings?.filter((w) => w.code !== "rules_unknown" && !closed.includes(`${rules.subreddit}:${w.code}`));
 
   return (
     <div className="space-y-2">
@@ -50,7 +52,7 @@ export function SubredditRulesBox({ rules, warnings }: { rules: CommunityRules; 
           rel="noreferrer"
           className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground underline-offset-2 hover:underline"
         >
-          Read r/{rules.subreddit} rules <ExternalLink className="h-3 w-3" />
+          Check r/{rules.subreddit} rules before naming your product <ExternalLink className="h-3 w-3" />
         </a>
       ) : (
       <div className="rounded-lg border border-border px-3 py-2 text-xs space-y-1.5">
