@@ -70,7 +70,7 @@ function LeadCardView({ l }: { l: LeadCard }) {
         {l.mention_id ? (
           <Link to="/inbox" search={{ id: l.mention_id }} className="text-primary-ink hover:underline">Open in inbox</Link>
         ) : (
-          <Link to="/pipeline" className="text-primary-ink hover:underline">Open pipeline</Link>
+          <Link to="/inbox" search={{ queue: "replied" }} className="text-primary-ink hover:underline">Open leads you replied to</Link>
         )}
       </div>
     </div>

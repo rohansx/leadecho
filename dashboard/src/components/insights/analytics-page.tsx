@@ -101,8 +101,8 @@ export function AnalyticsPage() {
   const stats = [
     { label: "Mentions (30d)", value: overview?.mentions_30d, icon: MessageSquare, to: "/inbox", search: INBOX_30D },
     { label: "New / Unread", value: overview?.mentions_new, icon: Zap, to: "/inbox", search: { queue: "all", status: "new" } },
-    { label: "Total Leads", value: overview?.total_leads, icon: Users, to: "/pipeline" },
-    { label: "Converted", value: overview?.converted_leads, icon: TrendingUp, to: "/pipeline" },
+    { label: "Total Leads", value: overview?.total_leads, icon: Users, to: "/inbox" },
+    { label: "Converted", value: overview?.converted_leads, icon: TrendingUp, to: "/inbox", search: { queue: "won" } },
     { label: "Replies Posted", value: overview?.replies_posted, icon: Send },
     { label: "Active Keywords", value: overview?.active_keywords, icon: Target, to: "/keywords" },
   ] as const;
@@ -276,7 +276,7 @@ export function AnalyticsPage() {
               const max = Math.max(...(funnel ?? []).map((f) => f.count), 1);
               const pct = (count / max) * 100;
               return (
-                <Link key={stage} to="/pipeline" className="flex items-center gap-3 rounded-md transition-opacity hover:opacity-80">
+                <Link key={stage} to="/inbox" search={{ queue: stage === "converted" ? "won" : "replied" }} className="flex items-center gap-3 rounded-md transition-opacity hover:opacity-80">
                   <Badge className={`${stageTone(stage)} w-24 justify-center`} size="sm">{stage}</Badge>
                   <div className="flex-1 h-2 bg-secondary rounded-full overflow-hidden">
                     <div className={`h-full rounded-full ${stageBar(stage)}`} style={{ width: `${count ? Math.max(pct, 2) : 0}%` }} />
