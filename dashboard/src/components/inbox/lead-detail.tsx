@@ -332,12 +332,12 @@ function OverviewTab({
             <div
               className={cn(
                 "rounded-xl p-4 space-y-3 min-w-0",
-                draft.reply && draft.should_reply !== false
+                draft.reply && draft.should_reply !== false && !replied
                   ? "relative overflow-hidden border border-primary/40 bg-accent-soft/40 pl-5"
                   : "glass-card",
               )}
             >
-              {draft.reply && draft.should_reply !== false && <span className="absolute inset-y-0 left-0 w-1 bg-primary" aria-hidden />}
+              {draft.reply && draft.should_reply !== false && !replied && <span className="absolute inset-y-0 left-0 w-1 bg-primary" aria-hidden />}
               {draft.status === "queued" && !draft.reply ? (
                 <>
                   <div className="text-sm font-medium mb-1">Draft queued</div>
@@ -399,8 +399,9 @@ function OverviewTab({
                           ? `To ${mention.person?.name || signalCompany || "the contact"}`
                           : `Reply to @${mention.author_username ?? "them"}`}
                       </p>
-                      <span className={cn("rounded-full px-2 py-0.5 text-xs font-medium", statusTone(draft.reply.status))}>
-                        {replyState(draft.reply.status)}
+                      {/* Once you replied, the card says so; the draft's own status no longer matters. */}
+                      <span className={cn("rounded-full px-2 py-0.5 text-xs font-medium", replied ? TONE_DONE : statusTone(draft.reply.status))}>
+                        {replyState(replied ? "posted" : draft.reply.status)}
                       </span>
                     </div>
                     {draftStyle && <p className="text-xs text-muted-foreground">{draftStyle}</p>}
@@ -410,7 +411,7 @@ function OverviewTab({
                       Check this contact before sending: their profile lists {mention.person?.company}, not {signalCompany}. They may have moved, or this may be a different person.
                     </p>
                   )}
-                  {communityRules && draft.reply.status === "draft" && (
+                  {communityRules && draft.reply.status === "draft" && !replied && (
                     <SubredditRulesBox rules={communityRules} warnings={ruleReply?.rule_warnings} />
                   )}
                   {mention.platform === "hackernews" && draft.reply.status === "draft" && (
@@ -466,7 +467,10 @@ function OverviewTab({
                           await handleCopy(replyBody);
                           window.open(postHref, "_blank", "noopener,noreferrer");
                         }}
-                        className="inline-flex h-7 items-center gap-1.5 rounded-lg bg-primary px-2.5 text-xs font-medium text-primary-foreground shadow-xs hover:bg-primary-hover focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring/40"
+                        className={cn(
+                          "inline-flex h-7 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring/40",
+                          replied ? "border border-border bg-card text-foreground hover:bg-accent" : "bg-primary text-primary-foreground shadow-xs hover:bg-primary-hover",
+                        )}
                       >
                         {copied ? <Check className="h-3.5 w-3.5" /> : <ExternalLink className="h-3.5 w-3.5" />}
                         {copied ? "Copied, post opened" : "Copy & open post"}

@@ -214,4 +214,27 @@ VALUES ($1, 'reddit', $2, 'https://x/'||$2, 'a post', $3::mention_status, '{}', 
 			t.Fatalf("count %s = %d", c.Queue, c.Count)
 		}
 	}
+
+	// A lead you marked replied leaves the Leads queue even with its draft still there.
+	for _, m := range []struct{ pid, status string }{{"lead-open", "new"}, {"lead-done", "replied"}} {
+		var id string
+		if err := pool.QueryRow(ctx, `
+INSERT INTO mentions (workspace_id, platform, platform_id, url, content, status, relevance_score, intent, engagement_metrics, keyword_matches)
+VALUES ($1, 'reddit', $2, 'https://x/'||$2, 'a post', $3::mention_status, 9, 'buy_signal', '{}', '{}') RETURNING id::text`, ws, m.pid, m.status).Scan(&id); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := pool.Exec(ctx, `INSERT INTO replies (mention_id, workspace_id, content, status) VALUES ($1, $2, 'hi', 'draft')`, id, ws); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := ids("action_required"); !slices.Equal(got, []string{"lead-open"}) {
+		t.Fatalf("action_required = %v", got)
+	}
+	sub, err := q.CountActionSubcounts(ctx, ws)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sub.ReadyToSend != 1 {
+		t.Fatalf("ready_to_send = %d", sub.ReadyToSend)
+	}
 }

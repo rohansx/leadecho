@@ -45,7 +45,7 @@ function MentionCardView({ m }: { m: MentionCard }) {
       {m.title && <p className="line-clamp-2 text-xs text-muted-foreground">{m.content}</p>}
       <div className="mt-2 flex gap-3 text-xs">
         <Link to="/inbox" search={{ id: m.id }} className="text-primary-ink hover:underline">
-          Open in inbox
+          Open the lead
         </Link>
         {m.url && (
           <a href={m.url} target="_blank" rel="noreferrer noopener" className="inline-flex items-center gap-1 text-muted-foreground hover:text-foreground">
@@ -68,7 +68,7 @@ function LeadCardView({ l }: { l: LeadCard }) {
       <p className="text-xs text-muted-foreground">{[l.company, l.platform].filter(Boolean).join(" · ") || "—"}</p>
       <div className="mt-2 text-xs">
         {l.mention_id ? (
-          <Link to="/inbox" search={{ id: l.mention_id }} className="text-primary-ink hover:underline">Open in inbox</Link>
+          <Link to="/inbox" search={{ id: l.mention_id }} className="text-primary-ink hover:underline">Open the lead</Link>
         ) : (
           <Link to="/inbox" search={{ queue: "replied" }} className="text-primary-ink hover:underline">Open leads you replied to</Link>
         )}

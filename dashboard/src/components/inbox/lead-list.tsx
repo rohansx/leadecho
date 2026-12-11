@@ -57,7 +57,7 @@ function emptyMessage(queue: string, actionKind?: string): string {
     if (actionKind === ACTION_KINDS.OLDER) {
       return "No older leads.";
     }
-    return "Inbox zero. New people looking for what you sell will appear here.";
+    return "All caught up. New people looking for what you sell will appear here.";
   }
   if (queue === INBOX_QUEUES.REPLIED) return "No replies yet. Leads you answer show up here.";
   if (queue === INBOX_QUEUES.WON) return "No customers won yet.";
@@ -205,14 +205,15 @@ export function LeadList({
     { key: ACTION_KINDS.NEEDS_DRAFT, label: queueLabel(ACTION_KINDS.NEEDS_DRAFT), count: queueCounts?.actions.needs_draft ?? 0 },
     { key: ACTION_KINDS.NEEDS_REVIEW, label: queueLabel(ACTION_KINDS.NEEDS_REVIEW), count: queueCounts?.actions.needs_review ?? 0 },
     { key: ACTION_KINDS.OLDER, label: queueLabel(ACTION_KINDS.OLDER), count: queueCounts?.actions.older ?? 0 },
-  ];
+  // Empty filters are noise: hide them unless chosen or "All".
+  ].filter((t) => t.key === "" || t.count > 0 || (actionKind ?? "") === t.key);
 
   return (
     <section className="w-full md:w-[380px] shrink-0 border-r border-border flex flex-col min-h-0 h-full bg-background">
       <div className="p-4 border-b border-border space-y-3">
         <div className="flex items-center justify-between gap-2">
           <div>
-            <h2 className="font-[family-name:var(--font-head)] font-medium">Inbox</h2>
+            <h2 className="font-[family-name:var(--font-head)] font-medium">Leads</h2>
             {subtitle && (
               <p className="text-[11px] text-muted-foreground mt-0.5">{subtitle}</p>
             )}

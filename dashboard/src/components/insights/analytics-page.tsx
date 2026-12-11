@@ -3,7 +3,6 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Text } from "@/components/ui/text";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -18,7 +17,7 @@ import {
   scoringPrecision,
   replyAttribution,
 } from "@/lib/api";
-import { INTENT_LABELS, QUERY_KEYS } from "@/lib/constants";
+import { QUERY_KEYS } from "@/lib/constants";
 import { ReplyPayoffCard } from "@/components/analytics/reply-payoff-card";
 import {
   TrendingUp,
@@ -35,16 +34,20 @@ import {
   MousePointerClick,
 } from "lucide-react";
 
-import { intentBar, platformBar, platformTone, stageBar, stageTone } from "@/lib/tones";
+import { BAR } from "@/lib/tones";
+import { intentLabel, platformName } from "@/lib/labels";
+import { stageLabel } from "@/lib/pipeline";
+
+const BAR_DONE = BAR.emerald;
 // Every count here covers the last 30 days; links open the Inbox on the same window.
 const INBOX_30D = { queue: "all", posted: "30d" } as const;
 const rowLink = "-mx-2 block rounded-md px-2 py-1 transition-colors hover:bg-accent";
 
 // The backend's score bands (ScoringPrecisionByBand); all three always show.
 const PRECISION_BANDS = [
-  { key: "leads_ready", label: "Leads", hint: "score 6+", bar: "bg-rose-500" },
-  { key: "worth_watching", label: "Worth watching", hint: "4–6", bar: "bg-amber-500" },
-  { key: "filtered", label: "Filtered", hint: "below 4", bar: "bg-foreground/40" },
+  { key: "leads_ready", label: "Leads" },
+  { key: "worth_watching", label: "Possible leads" },
+  { key: "filtered", label: "Filtered out" },
 ] as const;
 
 export function AnalyticsPage() {
@@ -99,12 +102,12 @@ export function AnalyticsPage() {
   });
 
   const stats = [
-    { label: "Mentions (30d)", value: overview?.mentions_30d, icon: MessageSquare, to: "/inbox", search: INBOX_30D },
-    { label: "New / Unread", value: overview?.mentions_new, icon: Zap, to: "/inbox", search: { queue: "all", status: "new" } },
-    { label: "Total Leads", value: overview?.total_leads, icon: Users, to: "/inbox" },
-    { label: "Converted", value: overview?.converted_leads, icon: TrendingUp, to: "/inbox", search: { queue: "won" } },
-    { label: "Replies Posted", value: overview?.replies_posted, icon: Send },
-    { label: "Active Keywords", value: overview?.active_keywords, icon: Target, to: "/keywords" },
+    { label: "Posts found", value: overview?.mentions_30d, icon: MessageSquare, to: "/inbox", search: INBOX_30D },
+    { label: "Not opened yet", value: overview?.mentions_new, icon: Zap, to: "/inbox", search: { queue: "all", status: "new" } },
+    { label: "Leads followed up", value: overview?.total_leads, icon: Users, to: "/inbox" },
+    { label: "Won", value: overview?.converted_leads, icon: TrendingUp, to: "/inbox", search: { queue: "won" } },
+    { label: "Replies posted", value: overview?.replies_posted, icon: Send },
+    { label: "Keywords on", value: overview?.active_keywords, icon: Target, to: "/setup", search: { view: "keywords" } },
   ] as const;
 
   const conversionRate =
@@ -122,7 +125,7 @@ export function AnalyticsPage() {
       </div>
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+      <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
         {stats.map((s) => {
           const Icon = s.icon;
           const card = (
@@ -151,40 +154,33 @@ export function AnalyticsPage() {
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <ShieldCheck className="h-4 w-4" /> Scoring precision (30d)
+              <ShieldCheck className="h-4 w-4" /> How often LeadEcho got it wrong
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
             <Text as="p" className="text-xs text-muted-foreground">
-              How often you rejected (spam / not a fit) what the scorer put in each band. Lower is better for Leads.
+              Posts you marked spam or archived, by how LeadEcho rated them. Lower is better for Leads.
             </Text>
-            {PRECISION_BANDS.map(({ key, label, hint, bar }) => {
+            {PRECISION_BANDS.map(({ key, label }) => {
               const band = (precision ?? []).find((b) => b.score_band === key);
               const rejected = band ? band.spam_count + band.archived_count : 0;
               return (
                 <div key={key} className="space-y-1">
                   <div className="flex items-center justify-between text-sm">
-                    <span>
-                      {label} <span className="text-[11px] text-muted-foreground">{hint}</span>
-                    </span>
+                    <span>{label}</span>
                     <span className="text-muted-foreground tabular-nums">
-                      {band ? `${rejected}/${band.total} rejected · ${Math.round(band.reject_rate * 100)}%` : "no posts"}
+                      {band ? `${rejected} of ${band.total} wrong` : "no posts"}
                     </span>
                   </div>
                   <div className="h-1.5 bg-secondary rounded-full overflow-hidden">
-                    <div className={`h-full rounded-full ${bar}`} style={{ width: `${Math.min((band?.reject_rate ?? 0) * 100, 100)}%` }} />
+                    <div className="h-full rounded-full bg-foreground/30" style={{ width: `${Math.min((band?.reject_rate ?? 0) * 100, 100)}%` }} />
                   </div>
-                  {band && (
-                    <Text as="p" className="text-[11px] text-muted-foreground">
-                      replied {band.replied_count} · spam {band.spam_count} · archived {band.archived_count}
-                    </Text>
-                  )}
                 </div>
               );
             })}
             {!(precision ?? []).some((b) => b.spam_count + b.archived_count > 0) && (
               <Text as="p" className="text-xs text-muted-foreground">
-                Nothing rejected yet: mark spam or "Not a fit" in the Inbox and this shows where the scorer is wrong.
+                Nothing rejected yet: mark spam or "Not a lead" in Leads and this shows where the scorer is wrong.
               </Text>
             )}
           </CardContent>
@@ -194,7 +190,7 @@ export function AnalyticsPage() {
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <MousePointerClick className="h-4 w-4" /> Reply → conversion (30d)
+              <MousePointerClick className="h-4 w-4" /> Did your replies bring signups?
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -202,7 +198,7 @@ export function AnalyticsPage() {
               {[
                 { label: "Approved", value: attribution?.replies_approved },
                 { label: "Posted", value: attribution?.replies_posted },
-                { label: "UTM clicks", value: attribution?.utm_clicks },
+                { label: "Link clicks", value: attribution?.utm_clicks },
                 { label: "Signups", value: attribution?.utm_signups },
               ].map((item) => (
                 <div key={item.label} className="rounded-lg border border-border p-3 text-center">
@@ -212,14 +208,14 @@ export function AnalyticsPage() {
               ))}
             </div>
             <Text as="p" className="text-[11px] text-muted-foreground mt-3">
-              Approve replies with a destination URL to bind tracked short links.
+              Clicks and signups count when a reply you approve carries a tracked link.
             </Text>
           </CardContent>
         </Card>
 
         {/* Platform Breakdown */}
         <Card>
-          <CardHeader><CardTitle>Mentions by Platform</CardTitle></CardHeader>
+          <CardHeader><CardTitle>Where posts came from</CardTitle></CardHeader>
           <CardContent className="space-y-3">
             {!(platforms ?? []).length && <Text as="p" className="text-sm text-muted-foreground">No data yet.</Text>}
             {(platforms ?? []).map((p) => {
@@ -228,11 +224,11 @@ export function AnalyticsPage() {
               return (
                 <Link key={p.platform} to="/inbox" search={{ ...INBOX_30D, platform: p.platform }} className={`${rowLink} space-y-1`}>
                   <div className="flex items-center justify-between">
-                    <Badge className={platformTone(p.platform)} size="sm">{p.platform}</Badge>
+                    <Text as="span" className="text-sm">{platformName(p.platform)}</Text>
                     <Text as="span" className="text-sm font-medium tabular-nums">{p.count}</Text>
                   </div>
                   <div className="h-1.5 bg-secondary rounded-full overflow-hidden">
-                    <div className={`h-full rounded-full ${platformBar(p.platform)}`} style={{ width: `${pct}%` }} />
+                    <div className="h-full rounded-full bg-foreground/30" style={{ width: `${pct}%` }} />
                   </div>
                 </Link>
               );
@@ -242,7 +238,7 @@ export function AnalyticsPage() {
 
         {/* Intent Breakdown */}
         <Card>
-          <CardHeader><CardTitle>Mentions by Intent</CardTitle></CardHeader>
+          <CardHeader><CardTitle>What people were doing</CardTitle></CardHeader>
           <CardContent className="space-y-3">
             {!(intents ?? []).length && <Text as="p" className="text-sm text-muted-foreground">No data yet.</Text>}
             {(intents ?? []).map((item) => {
@@ -251,11 +247,11 @@ export function AnalyticsPage() {
               return (
                 <Link key={item.intent} to="/inbox" search={{ ...INBOX_30D, intent: item.intent }} className={`${rowLink} space-y-1`}>
                   <div className="flex items-center justify-between">
-                    <Text as="span" className="text-sm">{INTENT_LABELS[item.intent] ?? item.intent}</Text>
+                    <Text as="span" className="text-sm">{intentLabel(item.intent)}</Text>
                     <Text as="span" className="text-sm font-medium tabular-nums">{item.count}</Text>
                   </div>
                   <div className="h-1.5 bg-secondary rounded-full overflow-hidden">
-                    <div className={`h-full rounded-full ${intentBar(item.intent)}`} style={{ width: `${pct}%` }} />
+                    <div className="h-full rounded-full bg-foreground/30" style={{ width: `${pct}%` }} />
                   </div>
                 </Link>
               );
@@ -266,7 +262,8 @@ export function AnalyticsPage() {
         {/* Conversion Funnel */}
         <Card>
           <CardHeader>
-            <CardTitle>Conversion Funnel <Badge size="sm" className="ml-2">{conversionRate}% rate</Badge></CardTitle>
+            <CardTitle>Where your leads ended up</CardTitle>
+            <Text as="p" className="text-xs text-muted-foreground">{conversionRate}% of leads won</Text>
           </CardHeader>
           <CardContent className="space-y-2">
             {!(funnel ?? []).length && <Text as="p" className="text-sm text-muted-foreground">No leads yet.</Text>}
@@ -277,9 +274,9 @@ export function AnalyticsPage() {
               const pct = (count / max) * 100;
               return (
                 <Link key={stage} to="/inbox" search={{ queue: stage === "converted" ? "won" : "replied" }} className="flex items-center gap-3 rounded-md transition-opacity hover:opacity-80">
-                  <Badge className={`${stageTone(stage)} w-24 justify-center`} size="sm">{stage}</Badge>
+                  <span className="w-24 shrink-0 text-sm">{stageLabel(stage)}</span>
                   <div className="flex-1 h-2 bg-secondary rounded-full overflow-hidden">
-                    <div className={`h-full rounded-full ${stageBar(stage)}`} style={{ width: `${count ? Math.max(pct, 2) : 0}%` }} />
+                    <div className={`h-full rounded-full ${stage === "converted" ? BAR_DONE : "bg-foreground/30"}`} style={{ width: `${count ? Math.max(pct, 2) : 0}%` }} />
                   </div>
                   <span className="w-10 text-right text-xs font-medium tabular-nums">{count}</span>
                 </Link>
@@ -290,7 +287,7 @@ export function AnalyticsPage() {
 
         {/* Top Keywords */}
         <Card>
-          <CardHeader><CardTitle>Top Keywords</CardTitle></CardHeader>
+          <CardHeader><CardTitle>Keywords that found the most</CardTitle></CardHeader>
           <CardContent>
             {!(keywords ?? []).length && <Text as="p" className="text-sm text-muted-foreground">No keywords tracked yet.</Text>}
             <div className="space-y-1">
@@ -300,7 +297,7 @@ export function AnalyticsPage() {
                     <span className="text-xs text-muted-foreground w-5 shrink-0">{i + 1}.</span>
                     <Text as="span" className="text-sm font-medium truncate">{kw.term}</Text>
                   </div>
-                  <Badge variant="outline" size="sm">{kw.mention_count} mentions</Badge>
+                  <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{kw.mention_count} posts</span>
                 </Link>
               ))}
             </div>

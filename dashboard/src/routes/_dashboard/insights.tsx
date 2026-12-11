@@ -19,7 +19,7 @@ export const Route = createFileRoute("/_dashboard/insights")({
 function InsightsPage() {
   const { view = "demand" } = Route.useSearch();
   return (
-    <div className="space-y-5">
+    <div className="mx-auto max-w-5xl space-y-5">
       <h1 className="sr-only">Insights</h1>
       <SectionTabs label="Insights" to="/insights" tabs={INSIGHTS_TABS} value={view} />
       {view === "demand" && <DemandPage />}

@@ -17,7 +17,7 @@ export const Route = createFileRoute("/_dashboard/setup")({
 function SetupPage() {
   const { view = "keywords" } = Route.useSearch();
   return (
-    <div className="space-y-5">
+    <div className="mx-auto max-w-5xl space-y-5">
       <h1 className="sr-only">Setup</h1>
       <SectionTabs label="Setup" to="/setup" tabs={SETUP_TABS} value={view} />
       {view === "keywords" && <KeywordsPage />}

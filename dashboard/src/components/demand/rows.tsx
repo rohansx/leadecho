@@ -59,7 +59,7 @@ function ThemeHead({ theme, max }: { theme: DemandTheme; max: number }) {
       </span>
       <span className="flex shrink-0 sm:w-14">
         {!shipped && theme.new_this_week > 0 && (
-          <span className={cn(pillClass, "border-sky-500/40 bg-sky-500/10 text-sky-700 dark:text-sky-300")}>{theme.new_this_week} new</span>
+          <span className="whitespace-nowrap text-xs text-muted-foreground tabular-nums">{theme.new_this_week} new</span>
         )}
       </span>
     </>

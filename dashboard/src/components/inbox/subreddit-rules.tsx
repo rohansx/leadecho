@@ -28,9 +28,9 @@ export function SubredditRulesBox({ rules, warnings }: { rules: CommunityRules; 
         <p
           key={w.code}
           role="alert"
-          className="flex gap-1.5 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-foreground"
+          className="flex gap-1.5 rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs text-foreground"
         >
-          <ShieldAlert className="h-3.5 w-3.5 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
+          <ShieldAlert className="h-3.5 w-3.5 shrink-0 mt-0.5 text-red-600 dark:text-red-400" />
           <span className="flex-1">{w.message}</span>
           <button
             type="button"

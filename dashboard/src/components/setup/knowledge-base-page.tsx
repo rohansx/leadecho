@@ -61,7 +61,7 @@ export function KnowledgeBasePage() {
   });
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6">
+    <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
           <Text as="h2">What LeadEcho knows about your product</Text>

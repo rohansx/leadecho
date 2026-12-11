@@ -441,7 +441,7 @@ function InboxPage() {
           onClick={() => setSearch({ id: undefined })}
           className="flex h-10 shrink-0 items-center gap-1.5 border-b border-border px-4 text-sm text-muted-foreground md:hidden"
         >
-          <ChevronLeft className="h-4 w-4" /> Back to inbox
+          <ChevronLeft className="h-4 w-4" /> Back to leads
         </button>
         <LeadDetail
           mention={selected}

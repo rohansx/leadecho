@@ -237,15 +237,17 @@ func readyToSendPredicate() string {
 	return `(
 		` + leadIntentPredicate() + `
 		AND NOT COALESCE((scoring_metadata->>'needs_escalation')::boolean, false)
+		AND status <> 'replied'
 		AND ` + replyDraftOrApprovedExists() + `
 	)`
 }
 
 // actionRequiredPredicate is what the inbox asks the customer to act on. A
-// draft or a review flag does not keep a mention here once it is archived or
-// marked spam: every list and count of the queue goes through this.
+// draft or a review flag does not keep a mention here once it is archived,
+// marked spam or marked replied (it moves to the replied queue): every list
+// and count of the queue goes through this.
 func actionRequiredPredicate() string {
-	return `(status NOT IN ('spam', 'archived') AND (
+	return `(status NOT IN ('spam', 'archived', 'replied') AND (
 		` + readyToSendPredicate() + `
 		OR ` + escalationFlaggedPredicate() + `
 		OR (

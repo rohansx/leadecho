@@ -65,7 +65,7 @@ export function ProfilesPage() {
   });
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
+    <div className="space-y-6">
       <div>
         <Text as="h2">The problems your product solves</Text>
         <Text as="p" className="text-muted-foreground mt-1">
@@ -83,9 +83,9 @@ export function ProfilesPage() {
               <Plus className="h-4 w-4 text-foreground-soft" />
             </div>
             <div>
-              <CardTitle>Add Profile</CardTitle>
+              <CardTitle>Add a problem</CardTitle>
               <CardDescription>
-                Define a customer pain point and the phrases people use to describe it.
+                A problem your product solves, and the words people use when they have it.
               </CardDescription>
             </div>
           </div>
@@ -103,14 +103,14 @@ export function ProfilesPage() {
           <div className="space-y-1.5">
             <Text as="p" className="text-sm font-medium">Description</Text>
             <Input
-              placeholder="Brief description of this pain point..."
+              placeholder="One line on the problem…"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
             />
           </div>
 
           <div className="space-y-1.5">
-            <Text as="p" className="text-sm font-medium">Pain-Point Phrases</Text>
+            <Text as="p" className="text-sm font-medium">How people describe it</Text>
             <textarea
               className="w-full min-h-[100px] rounded-lg border border-border bg-background px-3 py-2 text-sm font-[family-name:var(--font-sans)] shadow-xs focus:outline-none focus:ring-2 focus:ring-ring"
               placeholder={"my builds take forever\nCI is so slow\ntired of waiting for deploys\none per line..."}
@@ -118,7 +118,7 @@ export function ProfilesPage() {
               onChange={(e) => setPainPoints(e.target.value)}
             />
             <Text as="p" className="text-xs text-muted-foreground">
-              One phrase per line. These are embedded as vectors for semantic matching against incoming mentions.
+              One phrase per line. LeadEcho finds posts that mean the same thing, even in other words.
             </Text>
           </div>
 
@@ -127,7 +127,7 @@ export function ProfilesPage() {
             disabled={!name.trim() || addMutation.isPending}
           >
             <Plus className="h-3.5 w-3.5 mr-1" />
-            Create Profile
+            Add problem
           </Button>
         </CardContent>
       </Card>

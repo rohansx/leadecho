@@ -165,7 +165,7 @@ export function DemandPage() {
   const shown = open.filter((t) => matchesCoverage(t, filter));
 
   return (
-    <div className="mx-auto max-w-4xl space-y-5">
+    <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0 flex-1 basis-72">
           <Text as="h2">What your market keeps asking for</Text>
