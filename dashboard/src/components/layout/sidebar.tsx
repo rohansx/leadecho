@@ -5,60 +5,29 @@ import { cn } from "@/lib/utils";
 import { mentionQueueCounts } from "@/lib/api";
 import { INBOX_QUEUES, QUERY_KEYS } from "@/lib/constants";
 import { Logo } from "@/components/marketing/logo";
-import {
-  LayoutDashboard,
-  Inbox,
-  GitBranch,
-  BarChart3,
-  BookOpen,
-  Zap,
-  Search,
-  Target,
-  Bell,
-  Settings,
-  Users,
-  // enrich,
-  Lightbulb,
-  Binoculars,
-} from "lucide-react";
-import { ChevronRight, ShieldCheck, Sparkles, X } from "lucide-react"; // chat (P2 #15), ops
+import { Sun, Inbox, Lightbulb, SlidersHorizontal, Sparkles, Zap, Users, Bell, ChevronRight, ShieldCheck, X } from "lucide-react";
 import { opsMe } from "@/lib/ops-api";
 import { useState } from "react";
 import { AccountMenu } from "./account-menu";
 
-// Lead work first, then what steers it. Everything else sits under "More"
-// (collapsed) until we decide what stays.
-const navGroups = [
-  {
-    label: "Leads",
-    items: [
-      { to: "/overview", label: "Overview", icon: LayoutDashboard },
-      { to: "/inbox", label: "Inbox", icon: Inbox },
-      { to: "/pipeline", label: "Pipeline", icon: GitBranch },
-      { to: "/analytics", label: "Analytics", icon: BarChart3 },
-    ],
-  },
-  {
-    label: "Setup",
-    items: [
-      { to: "/keywords", label: "Keywords", icon: Search },
-      { to: "/profiles", label: "Profiles", icon: Target },
-      { to: "/knowledge-base", label: "Knowledge Base", icon: BookOpen },
-      { to: "/settings", label: "Settings", icon: Settings },
-    ],
-  },
+// Four places a founder needs: today's work, the leads, what the market says,
+// and what LeadEcho listens for. Settings sits in the account menu below.
+const mainItems = [
+  { to: "/overview", label: "Today", icon: Sun },
+  { to: "/inbox", label: "Leads", icon: Inbox },
+  { to: "/insights", label: "Insights", icon: Lightbulb },
+  { to: "/setup", label: "Setup", icon: SlidersHorizontal },
 ] as const;
 
+// Power tools, folded away until asked for.
 const moreItems = [
-  { to: "/demand", label: "Demand", icon: Lightbulb }, // what the market is asking for
-  { to: "/competitors", label: "Competitors", icon: Binoculars }, // competitor watch
-  { to: "/chat", label: "Ask LeadEcho", icon: Sparkles }, // chat (P2 #15)
+  { to: "/chat", label: "Ask LeadEcho", icon: Sparkles },
   { to: "/workflows", label: "Workflows", icon: Zap },
-  { to: "/engagers", label: "LinkedIn engagers", icon: Users }, // enrich
+  { to: "/engagers", label: "LinkedIn engagers", icon: Users },
   { to: "/alerts", label: "Alerts", icon: Bell },
 ] as const;
 
-type NavItem = (typeof navGroups)[number]["items"][number] | (typeof moreItems)[number];
+type NavItem = (typeof mainItems)[number] | (typeof moreItems)[number];
 
 interface SidebarProps {
   /** Phones: the sidebar is a drawer, shown while open. */
@@ -79,8 +48,8 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
   const leadsReady = queueCounts?.queues.find((q) => q.queue === INBOX_QUEUES.ACTION_REQUIRED)?.count ?? 0;
   // ops: only the operator's allowlisted emails get a 200 here.
   const { data: isOps } = useQuery({ queryKey: ["ops", "me"], queryFn: opsMe, retry: false, staleTime: 5 * 60_000 });
-  // Open by default (Demand and Competitors are daily pages); a click collapses it.
-  const [showMore, setMoreOpen] = useState(true);
+  // Folded unless you are on one of its pages.
+  const [showMore, setMoreOpen] = useState(() => moreItems.some((i) => pathname.startsWith(i.to)));
 
   return (
     <>
@@ -113,23 +82,16 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
             <ShieldCheck className="h-4 w-4 shrink-0" /> Operator console
           </Link>
         )}
-        {navGroups.map((group) => (
-          <div key={group.label}>
-            <p className="px-2.5 pb-1.5 text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground/80">
-              {group.label}
-            </p>
-            <div className="space-y-px">
-              {group.items.map((item) => <NavLink key={item.label} item={item} pathname={pathname} badge={item.to === "/inbox" ? leadsReady : 0} />)}
-            </div>
-          </div>
-        ))}
+        <div className="space-y-px">
+          {mainItems.map((item) => <NavLink key={item.to} item={item} pathname={pathname} badge={item.to === "/inbox" ? leadsReady : 0} />)}
+        </div>
         <div>
           <button
             type="button"
             onClick={() => setMoreOpen(!showMore)}
             aria-expanded={showMore}
             data-tour="nav-more"
-            className="flex w-full cursor-pointer items-center gap-1 px-2.5 pb-1.5 text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground/80 hover:text-foreground"
+            className="flex w-full cursor-pointer items-center gap-1 rounded-md px-2.5 pb-1.5 text-[11px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 font-medium uppercase tracking-[0.08em] text-muted-foreground/80 hover:text-foreground"
           >
             More
             <ChevronRight className={cn("h-3 w-3 transition-transform", showMore && "rotate-90")} />

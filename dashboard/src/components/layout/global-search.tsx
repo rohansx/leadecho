@@ -1,5 +1,5 @@
 // Global search: ⌘K / Ctrl+K from anywhere, or the header box. Finds pages,
-// people (name, company, any username or email, their Person360 headline)
+// people (name, company, any username or email, their profile headline)
 // and posts (their text, title or author) in the workspace.
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
@@ -9,23 +9,24 @@ import { FileText, Search, User, X } from "lucide-react";
 import { globalSearch } from "@/lib/api";
 
 type Hit =
-  | { kind: "page"; key: string; label: string; to: string }
+  | { kind: "page"; key: string; label: string; to: string; search?: Record<string, string> }
   | { kind: "person"; key: string; label: string; sub: string; mentionId: string }
   | { kind: "post"; key: string; label: string; sub: string; mentionId: string };
 
-// The sidebar's pages (kept here, not imported: the sidebar file may only
-// export components). Add a line when a page is added to the nav.
-const PAGES: { to: string; label: string }[] = [
-  { to: "/overview", label: "Overview" },
-  { to: "/inbox", label: "Inbox" },
-  { to: "/pipeline", label: "Pipeline" },
-  { to: "/analytics", label: "Analytics" },
-  { to: "/keywords", label: "Keywords" },
-  { to: "/profiles", label: "Profiles" },
-  { to: "/knowledge-base", label: "Knowledge Base" },
+// The sidebar's pages and the tabs inside them (kept here, not imported: the
+// sidebar file may only export components). Labels carry the old page names
+// too, so typing "keywords" or "pipeline" still finds the page.
+const PAGES: { to: string; search?: Record<string, string>; label: string }[] = [
+  { to: "/overview", label: "Today" },
+  { to: "/inbox", label: "Leads" },
+  { to: "/inbox", search: { queue: "replied" }, label: "Leads you replied to (pipeline)" },
+  { to: "/insights", search: { view: "demand" }, label: "Insights: what your market asks for (demand)" },
+  { to: "/insights", search: { view: "competitors" }, label: "Insights: competitors" },
+  { to: "/insights", search: { view: "analytics" }, label: "Insights: is LeadEcho paying off (analytics)" },
+  { to: "/setup", search: { view: "keywords" }, label: "Setup: what to listen for (keywords)" },
+  { to: "/setup", search: { view: "profiles" }, label: "Setup: your product (problems you solve)" },
+  { to: "/setup", search: { view: "knowledge" }, label: "Setup: knowledge (docs for replies)" },
   { to: "/settings", label: "Settings" },
-  { to: "/demand", label: "Demand" },
-  { to: "/competitors", label: "Competitors" },
   { to: "/chat", label: "Ask LeadEcho" },
   { to: "/workflows", label: "Workflows" },
   { to: "/engagers", label: "LinkedIn engagers" },
@@ -84,7 +85,7 @@ export function GlobalSearch() {
     // Pages match from the first letter (and all show before typing), so the
     // box doubles as quick navigation; people and posts need 2 characters.
     const lower = text.trim().toLowerCase();
-    const pages: Hit[] = PAGES.filter((p) => !lower || p.label.toLowerCase().includes(lower)).map((p) => ({ kind: "page", key: `page:${p.to}`, label: p.label, to: p.to }));
+    const pages: Hit[] = PAGES.filter((p) => !lower || p.label.toLowerCase().includes(lower)).map((p) => ({ kind: "page", key: `page:${p.label}`, label: p.label, to: p.to, search: p.search }));
     const people: Hit[] = (data?.people ?? [])
       .filter((p) => p.mention_id)
       .map((p) => ({
@@ -106,7 +107,7 @@ export function GlobalSearch() {
 
   const go = (h: Hit) => {
     hide();
-    if (h.kind === "page") void navigate({ to: h.to });
+    if (h.kind === "page") void navigate({ to: h.to, search: h.search });
     else if (h.kind === "person") void navigate({ to: "/inbox", search: { id: h.mentionId, tab: "person360" } });
     else void navigate({ to: "/inbox", search: { id: h.mentionId } });
   };
@@ -198,7 +199,7 @@ export function GlobalSearch() {
                     {"sub" in h && h.sub && <span className="block truncate text-xs text-muted-foreground">{h.sub}</span>}
                   </span>
                   <span className="shrink-0 text-[11px] text-muted-foreground">
-                    {h.kind === "person" ? "Person360" : h.kind === "post" ? "Post" : "Page"}
+                    {h.kind === "person" ? "Person" : h.kind === "post" ? "Post" : "Page"}
                   </span>
                 </li>
               ))}
