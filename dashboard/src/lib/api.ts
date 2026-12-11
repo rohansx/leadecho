@@ -324,6 +324,11 @@ export function getLead(id: string) {
   return request<Lead>(`/leads/${id}`);
 }
 
+/** The pipeline lead made from a post, or null when there is none yet. */
+export function leadByMention(mentionId: string) {
+  return request<Lead | null>(`/leads/by-mention/${mentionId}`);
+}
+
 export function updateLeadStage(id: string, stage: string) {
   return request<Lead>(`/leads/${id}/stage`, {
     method: "PATCH",

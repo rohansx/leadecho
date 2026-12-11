@@ -17,6 +17,7 @@ import { Route as DashboardRouteImport } from "./routes/_dashboard"
 import { Route as AuthRouteImport } from "./routes/_auth"
 import { Route as IndexRouteImport } from "./routes/index"
 import { Route as DashboardWorkflowsRouteImport } from "./routes/_dashboard/workflows"
+import { Route as DashboardSetupRouteImport } from "./routes/_dashboard/setup"
 import { Route as DashboardSettingsRouteImport } from "./routes/_dashboard/settings"
 import { Route as DashboardProfilesRouteImport } from "./routes/_dashboard/profiles"
 import { Route as DashboardPipelineRouteImport } from "./routes/_dashboard/pipeline"
@@ -24,6 +25,7 @@ import { Route as DashboardOverviewRouteImport } from "./routes/_dashboard/overv
 import { Route as DashboardOpsRouteImport } from "./routes/_dashboard/ops"
 import { Route as DashboardKnowledgeBaseRouteImport } from "./routes/_dashboard/knowledge-base"
 import { Route as DashboardKeywordsRouteImport } from "./routes/_dashboard/keywords"
+import { Route as DashboardInsightsRouteImport } from "./routes/_dashboard/insights"
 import { Route as DashboardInboxRouteImport } from "./routes/_dashboard/inbox"
 import { Route as DashboardEngagersRouteImport } from "./routes/_dashboard/engagers"
 import { Route as DashboardDemandRouteImport } from "./routes/_dashboard/demand"
@@ -75,6 +77,11 @@ const DashboardWorkflowsRoute = DashboardWorkflowsRouteImport.update({
   path: "/workflows",
   getParentRoute: () => DashboardRoute,
 } as any)
+const DashboardSetupRoute = DashboardSetupRouteImport.update({
+  id: "/setup",
+  path: "/setup",
+  getParentRoute: () => DashboardRoute,
+} as any)
 const DashboardSettingsRoute = DashboardSettingsRouteImport.update({
   id: "/settings",
   path: "/settings",
@@ -108,6 +115,11 @@ const DashboardKnowledgeBaseRoute = DashboardKnowledgeBaseRouteImport.update({
 const DashboardKeywordsRoute = DashboardKeywordsRouteImport.update({
   id: "/keywords",
   path: "/keywords",
+  getParentRoute: () => DashboardRoute,
+} as any)
+const DashboardInsightsRoute = DashboardInsightsRouteImport.update({
+  id: "/insights",
+  path: "/insights",
   getParentRoute: () => DashboardRoute,
 } as any)
 const DashboardInboxRoute = DashboardInboxRouteImport.update({
@@ -189,6 +201,7 @@ export interface FileRoutesByFullPath {
   "/demand": typeof DashboardDemandRoute
   "/engagers": typeof DashboardEngagersRoute
   "/inbox": typeof DashboardInboxRoute
+  "/insights": typeof DashboardInsightsRoute
   "/keywords": typeof DashboardKeywordsRoute
   "/knowledge-base": typeof DashboardKnowledgeBaseRoute
   "/ops": typeof DashboardOpsRoute
@@ -196,6 +209,7 @@ export interface FileRoutesByFullPath {
   "/pipeline": typeof DashboardPipelineRoute
   "/profiles": typeof DashboardProfilesRoute
   "/settings": typeof DashboardSettingsRoute
+  "/setup": typeof DashboardSetupRoute
   "/workflows": typeof DashboardWorkflowsRoute
 }
 export interface FileRoutesByTo {
@@ -216,6 +230,7 @@ export interface FileRoutesByTo {
   "/demand": typeof DashboardDemandRoute
   "/engagers": typeof DashboardEngagersRoute
   "/inbox": typeof DashboardInboxRoute
+  "/insights": typeof DashboardInsightsRoute
   "/keywords": typeof DashboardKeywordsRoute
   "/knowledge-base": typeof DashboardKnowledgeBaseRoute
   "/ops": typeof DashboardOpsRoute
@@ -223,6 +238,7 @@ export interface FileRoutesByTo {
   "/pipeline": typeof DashboardPipelineRoute
   "/profiles": typeof DashboardProfilesRoute
   "/settings": typeof DashboardSettingsRoute
+  "/setup": typeof DashboardSetupRoute
   "/workflows": typeof DashboardWorkflowsRoute
 }
 export interface FileRoutesById {
@@ -246,6 +262,7 @@ export interface FileRoutesById {
   "/_dashboard/demand": typeof DashboardDemandRoute
   "/_dashboard/engagers": typeof DashboardEngagersRoute
   "/_dashboard/inbox": typeof DashboardInboxRoute
+  "/_dashboard/insights": typeof DashboardInsightsRoute
   "/_dashboard/keywords": typeof DashboardKeywordsRoute
   "/_dashboard/knowledge-base": typeof DashboardKnowledgeBaseRoute
   "/_dashboard/ops": typeof DashboardOpsRoute
@@ -253,6 +270,7 @@ export interface FileRoutesById {
   "/_dashboard/pipeline": typeof DashboardPipelineRoute
   "/_dashboard/profiles": typeof DashboardProfilesRoute
   "/_dashboard/settings": typeof DashboardSettingsRoute
+  "/_dashboard/setup": typeof DashboardSetupRoute
   "/_dashboard/workflows": typeof DashboardWorkflowsRoute
 }
 export interface FileRouteTypes {
@@ -275,6 +293,7 @@ export interface FileRouteTypes {
     | "/demand"
     | "/engagers"
     | "/inbox"
+    | "/insights"
     | "/keywords"
     | "/knowledge-base"
     | "/ops"
@@ -282,6 +301,7 @@ export interface FileRouteTypes {
     | "/pipeline"
     | "/profiles"
     | "/settings"
+    | "/setup"
     | "/workflows"
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -302,6 +322,7 @@ export interface FileRouteTypes {
     | "/demand"
     | "/engagers"
     | "/inbox"
+    | "/insights"
     | "/keywords"
     | "/knowledge-base"
     | "/ops"
@@ -309,6 +330,7 @@ export interface FileRouteTypes {
     | "/pipeline"
     | "/profiles"
     | "/settings"
+    | "/setup"
     | "/workflows"
   id:
     | "__root__"
@@ -331,6 +353,7 @@ export interface FileRouteTypes {
     | "/_dashboard/demand"
     | "/_dashboard/engagers"
     | "/_dashboard/inbox"
+    | "/_dashboard/insights"
     | "/_dashboard/keywords"
     | "/_dashboard/knowledge-base"
     | "/_dashboard/ops"
@@ -338,6 +361,7 @@ export interface FileRouteTypes {
     | "/_dashboard/pipeline"
     | "/_dashboard/profiles"
     | "/_dashboard/settings"
+    | "/_dashboard/setup"
     | "/_dashboard/workflows"
   fileRoutesById: FileRoutesById
 }
@@ -409,6 +433,13 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof DashboardWorkflowsRouteImport
       parentRoute: typeof DashboardRoute
     }
+    "/_dashboard/setup": {
+      id: "/_dashboard/setup"
+      path: "/setup"
+      fullPath: "/setup"
+      preLoaderRoute: typeof DashboardSetupRouteImport
+      parentRoute: typeof DashboardRoute
+    }
     "/_dashboard/settings": {
       id: "/_dashboard/settings"
       path: "/settings"
@@ -456,6 +487,13 @@ declare module "@tanstack/react-router" {
       path: "/keywords"
       fullPath: "/keywords"
       preLoaderRoute: typeof DashboardKeywordsRouteImport
+      parentRoute: typeof DashboardRoute
+    }
+    "/_dashboard/insights": {
+      id: "/_dashboard/insights"
+      path: "/insights"
+      fullPath: "/insights"
+      preLoaderRoute: typeof DashboardInsightsRouteImport
       parentRoute: typeof DashboardRoute
     }
     "/_dashboard/inbox": {
@@ -570,6 +608,7 @@ interface DashboardRouteChildren {
   DashboardDemandRoute: typeof DashboardDemandRoute
   DashboardEngagersRoute: typeof DashboardEngagersRoute
   DashboardInboxRoute: typeof DashboardInboxRoute
+  DashboardInsightsRoute: typeof DashboardInsightsRoute
   DashboardKeywordsRoute: typeof DashboardKeywordsRoute
   DashboardKnowledgeBaseRoute: typeof DashboardKnowledgeBaseRoute
   DashboardOpsRoute: typeof DashboardOpsRoute
@@ -577,6 +616,7 @@ interface DashboardRouteChildren {
   DashboardPipelineRoute: typeof DashboardPipelineRoute
   DashboardProfilesRoute: typeof DashboardProfilesRoute
   DashboardSettingsRoute: typeof DashboardSettingsRoute
+  DashboardSetupRoute: typeof DashboardSetupRoute
   DashboardWorkflowsRoute: typeof DashboardWorkflowsRoute
 }
 
@@ -589,6 +629,7 @@ const DashboardRouteChildren: DashboardRouteChildren = {
   DashboardDemandRoute: DashboardDemandRoute,
   DashboardEngagersRoute: DashboardEngagersRoute,
   DashboardInboxRoute: DashboardInboxRoute,
+  DashboardInsightsRoute: DashboardInsightsRoute,
   DashboardKeywordsRoute: DashboardKeywordsRoute,
   DashboardKnowledgeBaseRoute: DashboardKnowledgeBaseRoute,
   DashboardOpsRoute: DashboardOpsRoute,
@@ -596,6 +637,7 @@ const DashboardRouteChildren: DashboardRouteChildren = {
   DashboardPipelineRoute: DashboardPipelineRoute,
   DashboardProfilesRoute: DashboardProfilesRoute,
   DashboardSettingsRoute: DashboardSettingsRoute,
+  DashboardSetupRoute: DashboardSetupRoute,
   DashboardWorkflowsRoute: DashboardWorkflowsRoute,
 }
 

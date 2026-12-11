@@ -32,6 +32,7 @@ func (h *AnalyticsHandler) Overview(w http.ResponseWriter, r *http.Request) {
 		{"total_leads", h.q.CountTotalLeads},
 		{"converted_leads", h.q.CountConvertedLeads},
 		{"replies_posted", h.q.CountRepliesPosted30d},
+		{"replied_30d", h.q.CountReplied30d},
 		{"active_keywords", h.q.CountActiveKeywords},
 	}
 	stats := make(map[string]int32, len(counters))

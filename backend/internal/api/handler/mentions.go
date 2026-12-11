@@ -32,6 +32,8 @@ var (
 		"action_required": true,
 		"auto_flowing":    true,
 		"escalations":     true,
+		"replied":         true, // answered: marked replied or a reply posted
+		"won":             true, // the lead's pipeline stage is converted
 		"all":             true,
 	}
 	validActionKinds = map[string]bool{
@@ -517,7 +519,7 @@ func nextActionFor(m database.Mention, hasDraftReply bool, leadMinScore float64)
 	if flagged {
 		return "needs_review"
 	}
-	if !m.IsLead(leadMinScore) { // the queue's own rule: a lead in the queue always has a badge
+	if !m.IsLead(leadMinScore) || string(m.Status) == "replied" { // the queue's own rule: a lead in the queue always has a badge
 		return ""
 	}
 	if hasDraftReply {

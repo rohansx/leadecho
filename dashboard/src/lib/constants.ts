@@ -71,6 +71,10 @@ export const MENTION_TIERS = {
 
 export const INBOX_QUEUES = {
   ACTION_REQUIRED: "action_required",
+  /** Leads you answered: marked replied, or a reply posted. */
+  REPLIED: "replied",
+  /** Leads whose pipeline stage is converted. */
+  WON: "won",
   ALL: "all",
   PROPOSALS: "proposals",
   /** @deprecated legacy API queue names */
@@ -100,6 +104,7 @@ export const QUERY_KEYS = {
   mentionsPerPlatform: "mentionsPerPlatform",
   replies: "replies",
   person360: "person360",
+  leadByMention: "leadByMention",
   scoringPrecision: "scoringPrecision",
   replyAttribution: "replyAttribution",
   replyPayoff: "replyPayoff",

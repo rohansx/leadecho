@@ -17,7 +17,6 @@ import { Header } from "@/components/layout/header";
 import { useAuth } from "@/lib/auth";
 import { Text } from "@/components/ui/text";
 import { getOnboardingStatus } from "@/lib/api";
-import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_dashboard")({
   component: DashboardLayout,
@@ -94,11 +93,7 @@ function DashboardLayout() {
               // Inbox is a full-bleed split pane; every other page gets the reading container.
               pathname.startsWith("/inbox")
                 ? "h-full"
-                : cn(
-                    "w-full px-4 py-4 md:px-6 md:py-6",
-                    // Kanban needs every column visible; other pages read better in a container.
-                    !pathname.startsWith("/pipeline") && "mx-auto max-w-[1200px]",
-                  )
+                : "mx-auto w-full max-w-[1200px] px-4 py-4 md:px-6 md:py-6"
             }
           >
             <Outlet />

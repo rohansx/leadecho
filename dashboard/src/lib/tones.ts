@@ -34,6 +34,19 @@ export const BAR = {
   lime: "bg-lime-500",
 } as const;
 
+// The colour rule for the clarity redesign: colour carries meaning, nothing else.
+//   ACT (brand gold) = the next thing to do; DONE (green) = done or replied;
+//   WARN (red) = a problem; everything else NEUTRAL grey. Platforms are small
+//   neutral text/logos, never coloured chips. Prefer these over the hues above.
+export const TONE_ACT = "bg-primary/15 text-amber-800 dark:text-primary";
+export const TONE_DONE = TONE.emerald;
+export const TONE_WARN = TONE.red;
+export const TONE_NEUTRAL = TONE.neutral;
+/** Solid fills for buttons/bars that mark the next action. */
+export const BAR_ACT = "bg-primary";
+/** Platform name or logo: quiet, no fill. */
+export const PLATFORM_NEUTRAL = "text-muted-foreground";
+
 type Hue = keyof typeof TONE;
 
 const PLATFORM_HUE: Record<string, Hue> = {
