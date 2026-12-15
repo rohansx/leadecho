@@ -1,6 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { Logo } from "@/components/marketing/logo";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/lib/auth";
@@ -46,7 +46,9 @@ function OnboardingPage() {
   const [picked, setPlatforms] = useState<string[]>(["hackernews", "devto", ...ALWAYS_ON]);
   // A locked platform is never searched, so it must not reach the listeners.
   const isLocked = useLockedPlatforms();
-  const platforms = picked.filter((p) => !isLocked(p));
+  // Memoised on the contents: the listener builder restarts its stream whenever this array changes identity.
+  const allowed = picked.filter((p) => !isLocked(p)).join(",");
+  const platforms = useMemo(() => (allowed ? allowed.split(",") : []), [allowed]);
   const [platformsTouched, setPlatformsTouched] = useState(false);
   const [profile, setProfile] = useState<BrandProfile>(EMPTY_PROFILE);
   const [subreddits, setSubreddits] = useState<string[]>([]);
