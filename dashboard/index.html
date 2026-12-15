@@ -12,6 +12,15 @@
       name="description"
       content="LeadEcho reads Reddit, Hacker News, X, LinkedIn and developer communities, finds the people already asking for what you sell, and drafts a reply you approve. Open source."
     />
+    <!-- The site also answers on leadecho.tech; leadecho.app is the address search engines should index. -->
+    <script>
+      if (location.hostname.endsWith("leadecho.tech")) {
+        const c = document.createElement("link");
+        c.rel = "canonical";
+        c.href = "https://leadecho.app" + location.pathname;
+        document.head.appendChild(c);
+      }
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <!-- Fonts load without blocking first paint; display=swap shows fallback text meanwhile. -->
@@ -24,7 +33,7 @@
       src="https://analytics.rohan.sh/script.js"
       data-website-id="e53e82f3-a94f-4423-98a0-58157d5357d5"
       data-exclude-search="true"
-      data-domains="leadecho.app,www.leadecho.app"
+      data-domains="leadecho.app,www.leadecho.app,leadecho.tech,www.leadecho.tech"
     ></script>
     <script>
       try {

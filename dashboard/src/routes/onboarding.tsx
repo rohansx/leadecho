@@ -1,11 +1,12 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { Logo } from "@/components/marketing/logo";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/lib/auth";
 import { completeOnboardingWithListeners, getOnboardingStatus, saveBrandProfile } from "@/lib/api";
 import { INBOX_QUEUES } from "@/lib/constants";
+import { useLockedPlatforms } from "@/lib/use-locked-platforms";
 import { BackfillStep } from "@/components/onboarding/backfill-step";
 import { BrandProfileCard } from "@/components/onboarding/brand-profile-card";
 import { ListenerBuilder } from "@/components/onboarding/listener-builder";
@@ -32,13 +33,22 @@ const EMPTY_PROFILE: BrandProfile = {
   source_url: "",
 };
 
+// On for every new workspace whatever the site analysis suggests; the user can
+// still switch one off.
+const ALWAYS_ON = ["reddit", "twitter", "linkedin"];
+
 function OnboardingPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { user, loading } = useAuth();
   const [step, setStep] = useState<Step>("url");
   const [goals, setGoals] = useState<Goal[]>(["find_buyers"]);
-  const [platforms, setPlatforms] = useState<string[]>(["reddit", "hackernews", "devto"]);
+  const [picked, setPlatforms] = useState<string[]>(["hackernews", "devto", ...ALWAYS_ON]);
+  // A locked platform is never searched, so it must not reach the listeners.
+  const isLocked = useLockedPlatforms();
+  // Memoised on the contents: the listener builder restarts its stream whenever this array changes identity.
+  const allowed = picked.filter((p) => !isLocked(p)).join(",");
+  const platforms = useMemo(() => (allowed ? allowed.split(",") : []), [allowed]);
   const [platformsTouched, setPlatformsTouched] = useState(false);
   const [profile, setProfile] = useState<BrandProfile>(EMPTY_PROFILE);
   const [subreddits, setSubreddits] = useState<string[]>([]);
@@ -78,7 +88,7 @@ function OnboardingPage() {
     setProfile({ ...EMPTY_PROFILE, ...r.brand_profile });
     // Unless the user already chose, listen where this product's buyers are.
     const suggested = (r.analysis.suggested_platforms ?? []).filter((p) => LISTENER_PLATFORMS.some((l) => l.value === p));
-    if (!platformsTouched && suggested.length > 0) setPlatforms(suggested);
+    if (!platformsTouched && suggested.length > 0) setPlatforms([...new Set([...suggested, ...ALWAYS_ON])]);
     setSubreddits(r.analysis.suggested_subreddits ?? []);
     setStep("profile");
   }

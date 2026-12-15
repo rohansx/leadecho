@@ -68,7 +68,7 @@ export function UrlStep({ goals, onGoalsChange, platforms, onPlatformsChange, on
     }
   }
 
-  const ready = !!result && goals.length > 0;
+  const ready = !!result && goals.length > 0 && platforms.length > 0;
 
   return (
     <div>
@@ -157,7 +157,7 @@ export function UrlStep({ goals, onGoalsChange, platforms, onPlatformsChange, on
       )}
 
       <Button className="w-full" disabled={!ready} onClick={() => result && onAnalyzed(result)}>
-        {!result ? (running ? "Reading your site..." : "Analyze your URL to continue") : goals.length === 0 ? "Pick at least one goal" : "Review brand profile →"}
+        {!result ? (running ? "Reading your site..." : "Analyze your URL to continue") : goals.length === 0 ? "Pick at least one goal" : platforms.length === 0 ? "Pick at least one place to listen" : "Review brand profile →"}
       </Button>
     </div>
   );
