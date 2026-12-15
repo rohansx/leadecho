@@ -19,7 +19,7 @@ func TestCrawlSiteReadsJavaScriptOnlySite(t *testing.T) {
 	rendered := strings.Repeat("Find the people already asking for what you sell. ", 10)
 
 	newHandler := func(reader onboarding.PageReader) *OnboardingHandler {
-		h := NewOnboardingHandler(nil, nil, nil, zerolog.Nop())
+		h := NewOnboardingHandler(nil, nil, zerolog.Nop())
 		h.fetch = func(context.Context, string) (string, error) { return shell, nil }
 		h.SetPageReader(reader)
 		return h

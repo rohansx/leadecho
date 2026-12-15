@@ -100,7 +100,7 @@ RETURNING id::text`, f.ws, pid, content, status, intent, scoring, platformMeta, 
 
 func (f *rescoreFixture) monitor(s *fakeScorer) (*Monitor, *countingWorkflows, *countingDrafter) {
 	wf, drafter := &countingWorkflows{}, &countingDrafter{}
-	m := New(f.q, zerolog.Nop(), "", s, nil, "", nil, false, false, false, false, nil)
+	m := New(f.q, zerolog.Nop(), "", s, "", nil, false, false, false, false, nil)
 	m.SetWorkflows(wf)
 	m.SetAutoDrafter(drafter)
 	m.credits = billing.New(f.q, true)

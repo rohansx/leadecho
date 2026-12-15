@@ -16,7 +16,6 @@ import (
 	"leadecho/internal/api/handler"
 	"leadecho/internal/auth"
 	"leadecho/internal/billing"
-	"leadecho/internal/browser"
 	"leadecho/internal/config"
 	"leadecho/internal/crmsync"
 	"leadecho/internal/crypto"
@@ -48,7 +47,6 @@ type Shared struct {
 	LLMRouter      *llm.Router
 	StreamClient   *streamredis.Client
 	EventPublisher *publishers.Publisher
-	Scrapling      *browser.ScraplingClient
 	Knowledge      *knowledge.Service
 	Researcher     *researcher.Service
 	Monitor        *monitor.Monitor
@@ -93,11 +91,6 @@ func Bootstrap(ctx context.Context, logger zerolog.Logger) (*Shared, error) {
 	streamClient := streamredis.NewClient(redis, logger)
 	eventPublisher := publishers.New(queries, streamClient, logger)
 
-	var scrapling *browser.ScraplingClient
-	if cfg.ScraplingURL != "" {
-		scrapling = browser.NewScrapling(cfg.ScraplingURL, cfg.ScraplingToken)
-	}
-
 	knowledgeSvc := knowledge.NewService(queries, llmRouter, logger)
 	researcherSvc := researcher.NewService(queries, logger)
 
@@ -106,7 +99,6 @@ func Bootstrap(ctx context.Context, logger zerolog.Logger) (*Shared, error) {
 		logger,
 		cfg.ResendAPIKey,
 		llmRouter,
-		scrapling,
 		cfg.ExaAPIKey,
 		eventPublisher,
 		cfg.StreamsEnabled,
@@ -155,7 +147,7 @@ func Bootstrap(ctx context.Context, logger zerolog.Logger) (*Shared, error) {
 	mon.SetTrackedProfilesInterval(time.Duration(cfg.TrackedProfilesPollHours) * time.Hour)
 	mon.AddExampleSource(onboarding.CalibrationSource{Store: queries}) // onboarding samples -> scorer few-shot
 
-	replyDrafter := reply.NewDrafter(queries, llmRouter, scrapling, knowledgeSvc)
+	replyDrafter := reply.NewDrafter(queries, llmRouter, knowledgeSvc)
 	replyDrafter.SetCredits(credits)
 	replyDrafter.SetShortLinkBase(cfg.FrontendURL) // voice: tracked links at draft time
 	// ban-safe: subreddit rules the way posts are read (Reddit API, else treg),
@@ -200,7 +192,6 @@ func Bootstrap(ctx context.Context, logger zerolog.Logger) (*Shared, error) {
 		LLMRouter:      llmRouter,
 		StreamClient:   streamClient,
 		EventPublisher: eventPublisher,
-		Scrapling:      scrapling,
 		Knowledge:      knowledgeSvc,
 		Researcher:     researcherSvc,
 		Monitor:        mon,

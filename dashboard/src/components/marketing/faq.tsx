@@ -21,7 +21,7 @@ const faqs = [
   },
   {
     q: "Can I really self-host the whole thing?",
-    a: "Yes. It's MIT licensed and starts with docker compose. It's the full product, with no feature gates and no per-seat pricing.",
+    a: "Yes. It's AGPL-3.0 licensed and starts with docker compose. It's the full product, with no feature gates and no per-seat pricing.",
   },
   {
     q: "What does intent scoring cost to run?",

@@ -43,7 +43,6 @@ func main() {
 		shared.Config,
 		shared.LLMRouter,
 		shared.EventPublisher,
-		shared.Scrapling,
 		shared.Monitor,
 		shared.ReplyDrafter,
 		shared.Knowledge,

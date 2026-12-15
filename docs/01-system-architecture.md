@@ -132,9 +132,9 @@ signal-engine/
 - **X, LinkedIn**: treg hosted search (`TREG_TOKEN`); off when unset.
 - **Reddit**: Reddit OAuth if configured, else treg, else the public `.json` API.
 - **HN, Dev.to, Lobsters, Indie Hackers, Bluesky, Exa, Google News**: direct APIs.
-- **Scrapling sidecar** (optional): reads product websites during onboarding and thread pages for reply context. No session cookies.
+- **Product websites** (onboarding): a plain SSRF-guarded fetch, with a rendered read through the data provider for JS-heavy pages.
 
-The logged-in browser sidecars (Pinchtab, Camoufox) and the Browser sessions cookie page were removed; see [treg-integration.md](./treg-integration.md).
+There are no browser sidecars or logged-in sessions; see [treg-integration.md](./treg-integration.md).
 
 ### RAG Brain (Go + Claude API)
 

@@ -9,7 +9,6 @@ import (
 	"strings"
 	"time"
 
-	"leadecho/internal/browser"
 	"leadecho/internal/database"
 )
 
@@ -22,7 +21,7 @@ type ThreadComment struct {
 
 // FetchThreadContext retrieves thread comments for a mention, using cache when available.
 // Returns serialized thread context text suitable for LLM prompts, truncated to ~4000 chars.
-func FetchThreadContext(ctx context.Context, q *database.Queries, scrapling *browser.ScraplingClient, mention database.Mention) (string, error) {
+func FetchThreadContext(ctx context.Context, q *database.Queries, mention database.Mention) (string, error) {
 	// Check cache first
 	existing, err := q.GetThreadByMention(ctx, mention.ID)
 	if err == nil && existing.Content != nil {
@@ -37,12 +36,7 @@ func FetchThreadContext(ctx context.Context, q *database.Queries, scrapling *bro
 	case "hackernews":
 		comments, err = fetchHNThread(ctx, mention.Url)
 	default:
-		// For other platforms, try scraping if available
-		if scrapling != nil {
-			comments, err = fetchViaScraping(ctx, scrapling, mention.Url)
-		} else {
-			return "", nil
-		}
+		return "", nil
 	}
 	if err != nil {
 		return "", fmt.Errorf("fetch thread for %s: %w", mention.Platform, err)
@@ -210,22 +204,6 @@ func extractHNItemID(url string) string {
 		}
 	}
 	return id
-}
-
-// fetchViaScraping uses the Scrapling sidecar to get page text for non-standard platforms.
-func fetchViaScraping(ctx context.Context, scrapling *browser.ScraplingClient, url string) ([]ThreadComment, error) {
-	if err := scrapling.Navigate(ctx, url); err != nil {
-		return nil, err
-	}
-	text, err := scrapling.GetText(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if len(text) > 4000 {
-		text = text[:4000]
-	}
-	// Return as a single "comment" representing the page content
-	return []ThreadComment{{Author: "page", Text: text}}, nil
 }
 
 // threadContentToText converts stored thread JSON into an LLM-friendly text format.

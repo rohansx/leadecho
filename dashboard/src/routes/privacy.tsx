@@ -137,7 +137,7 @@ function PrivacyPage() {
       </main>
 
       <footer className="border-t-2 border-border bg-card py-6 text-center">
-        <Text as="span" className="text-xs text-muted-foreground">© 2025 LeadEcho · MIT License</Text>
+        <Text as="span" className="text-xs text-muted-foreground">© 2026 LeadEcho · AGPL-3.0 License</Text>
       </footer>
     </div>
   );

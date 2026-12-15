@@ -51,8 +51,6 @@ func TestStreamPipeline_MentionIngestedToReplyDraft(t *testing.T) {
 		logger,
 		"",
 		stub,
-		nil, nil, nil,
-		nil,
 		"",
 		publisher,
 		true,
@@ -62,7 +60,7 @@ func TestStreamPipeline_MentionIngestedToReplyDraft(t *testing.T) {
 		nil,
 	)
 
-	replyDrafter := reply.NewDrafter(queries, stub, nil, nil)
+	replyDrafter := reply.NewDrafter(queries, stub, nil)
 	workflowEngine := workflow.NewEngine(queries, publisher, logger)
 
 	workerCtx, workerCancel := context.WithCancel(ctx)

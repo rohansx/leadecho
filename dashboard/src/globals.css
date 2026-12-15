@@ -218,6 +218,10 @@
 .mkt .mkt-veil.border-border { border-color: rgba(255, 255, 255, 0.7); }
 .dark .mkt .mkt-veil { background: linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.01)), rgba(10, 10, 12, 0.55); }
 .dark .mkt .mkt-veil.border-border { border-color: rgba(255, 255, 255, 0.1); }
+/* The scrolled nav sits over headings and text, so it is nearly solid page
+   colour: a see-through bar makes the words under it collide with the links. */
+.mkt .mkt-veil.mkt-nav { background: color-mix(in oklab, var(--background) 96%, transparent); }
+.dark .mkt .mkt-veil.mkt-nav { background: color-mix(in oklab, var(--background) 97%, transparent); }
 /* A grid of cells inside one pane: hairlines between cells, the pane's own
    rim outside (overflow clips the lines on the outer edges). */
 .mkt .mkt-cells > * { box-shadow: 1px 0 0 rgba(24, 24, 27, 0.08), 0 1px 0 rgba(24, 24, 27, 0.08); }

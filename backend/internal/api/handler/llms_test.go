@@ -3,7 +3,6 @@ package handler
 import (
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"strings"
 	"testing"
 )
@@ -23,16 +22,5 @@ func TestLLMSTxt(t *testing.T) {
 		if !strings.Contains(body, want) {
 			t.Errorf("body missing %q", want)
 		}
-	}
-}
-
-// Guards drift between the Go copy and the landing site's static file.
-func TestLLMSTxtMatchesLanding(t *testing.T) {
-	landing, err := os.ReadFile("../../../../landing/public/llms.txt")
-	if err != nil {
-		t.Skipf("landing/public/llms.txt not found: %v", err)
-	}
-	if string(landing) != llmsTxt {
-		t.Error("landing/public/llms.txt and handler.llmsTxt differ; keep them identical")
 	}
 }

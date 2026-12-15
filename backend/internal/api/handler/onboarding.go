@@ -14,7 +14,6 @@ import (
 	"leadecho/internal/ai"
 	"leadecho/internal/api/middleware"
 	"leadecho/internal/billing"
-	"leadecho/internal/browser"
 	"leadecho/internal/database"
 	"leadecho/internal/knowledge"
 	"leadecho/internal/llm"
@@ -25,7 +24,6 @@ import (
 // OnboardingHandler manages workspace onboarding state stored in settings JSONB.
 type OnboardingHandler struct {
 	q         *database.Queries
-	scrapling *browser.ScraplingClient
 	llmRouter *llm.Router
 	logger    zerolog.Logger
 	scanner   WorkspaceScanner
@@ -52,8 +50,8 @@ type WorkspaceScanner interface{ ScanWorkspaceNow(workspaceID string) }
 // SetScanner enables the immediate first scan after onboarding. Optional.
 func (h *OnboardingHandler) SetScanner(s WorkspaceScanner) { h.scanner = s }
 
-func NewOnboardingHandler(q *database.Queries, scrapling *browser.ScraplingClient, llmRouter *llm.Router, logger zerolog.Logger) *OnboardingHandler {
-	return &OnboardingHandler{q: q, scrapling: scrapling, llmRouter: llmRouter, logger: logger}
+func NewOnboardingHandler(q *database.Queries, llmRouter *llm.Router, logger zerolog.Logger) *OnboardingHandler {
+	return &OnboardingHandler{q: q, llmRouter: llmRouter, logger: logger}
 }
 
 type onboardingState struct {

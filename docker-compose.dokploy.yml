@@ -1,11 +1,11 @@
-# Self-contained compose file for a single-host Dokploy deployment.
-# Bundles Postgres + Redis + migrations + API + dashboard (standalone, no
-# separate landing/ project). Only the dashboard port is published — the API
-# is reached internally by nginx via the "api" service name.
+# Production compose: Postgres + Redis + migrations + API + dashboard on one
+# host. Used for leadecho.app (Dokploy) and for self-hosting:
 #
-# Required env vars (set in Dokploy's environment editor):
-#   POSTGRES_PASSWORD, DATABASE_URL, REDIS_URL, JWT_SECRET, FRONTEND_URL,
-#   NVIDIA_API_KEY, NVIDIA_MODEL
+#   cp .env.example .env   # then edit it, see "Self-hosting" in README.md
+#   docker compose -f docker-compose.dokploy.yml up -d --build
+#
+# Only the dashboard port (3100) is published; nginx reaches the API over the
+# compose network as "api".
 
 services:
   postgres:

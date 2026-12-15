@@ -11,7 +11,6 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"leadecho/internal/api/middleware"
-	"leadecho/internal/browser"
 	"leadecho/internal/database"
 	"leadecho/internal/events"
 	"leadecho/internal/events/publishers"
@@ -24,14 +23,13 @@ import (
 type AIHandler struct {
 	q                 *database.Queries
 	llmRouter         *llm.Router
-	scrapling         *browser.ScraplingClient
 	drafter           *reply.Drafter
 	publisher         *publishers.Publisher
 	replyDrafterAsync bool
 }
 
-func NewAIHandler(q *database.Queries, llmRouter *llm.Router, scrapling *browser.ScraplingClient, drafter *reply.Drafter, publisher *publishers.Publisher, replyDrafterAsync bool) *AIHandler {
-	return &AIHandler{q: q, llmRouter: llmRouter, scrapling: scrapling, drafter: drafter, publisher: publisher, replyDrafterAsync: replyDrafterAsync}
+func NewAIHandler(q *database.Queries, llmRouter *llm.Router, drafter *reply.Drafter, publisher *publishers.Publisher, replyDrafterAsync bool) *AIHandler {
+	return &AIHandler{q: q, llmRouter: llmRouter, drafter: drafter, publisher: publisher, replyDrafterAsync: replyDrafterAsync}
 }
 
 // Classify classifies a mention's intent using the configured LLM.

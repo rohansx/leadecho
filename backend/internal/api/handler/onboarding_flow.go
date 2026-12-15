@@ -153,28 +153,17 @@ func (h *OnboardingHandler) runAnalysis(ctx context.Context, wsID, rawURL string
 	return res, nil
 }
 
-// crawlSite crawls via the SSRF-safe fetcher, falling back to Scrapling for
-// the homepage alone (JS-heavy sites).
+// crawlSite crawls via the SSRF-safe fetcher, falling back to a rendered
+// read of the homepage alone (JS-heavy sites).
 func (h *OnboardingHandler) crawlSite(ctx context.Context, wsID, pageURL string, step func(string)) ([]onboarding.Page, error) {
 	pages, err := onboarding.Crawl(ctx, h.pageFetcher(), pageURL, onboarding.MaxCrawlPages, step)
 	if err == nil && len(pages) > 0 && len(pages[0].Text) > onboarding.MinPageText {
 		return pages, nil
 	}
-	// Fall back to the sidecar only for a JS-heavy page the guarded crawl
-	// *reached* (err == nil): a crawl error may be netsafe refusing an internal
-	// redirect, which the sidecar would otherwise follow. The sidecar does its
-	// own networking, so the URL is re-validated too.
-	// ponytail: the page can still redirect client-side inside the browser;
-	// network-isolate the sidecar from internal services for a hard guarantee.
-	if err == nil && h.scrapling != nil && netsafe.ValidatePublicURL(ctx, pageURL) == nil {
-		if nerr := h.scrapling.Navigate(ctx, pageURL); nerr == nil {
-			if text, terr := h.scrapling.GetText(ctx); terr == nil && text != "" {
-				return append([]onboarding.Page{{URL: pageURL, Text: text}}, tail(pages)...), nil
-			}
-		}
-	}
-	// No sidecar (production): the same page through the data provider's
-	// browser. It fetches from its own network, so only the URL is validated.
+	// A JS-heavy page the guarded crawl *reached* (err == nil; a crawl error may
+	// be netsafe refusing an internal redirect): read it through the data
+	// provider's browser. It fetches from its own network, so only the URL is
+	// validated.
 	if err == nil && h.reader != nil && netsafe.ValidatePublicURL(ctx, pageURL) == nil {
 		step("Your site builds its page in the browser, reading it that way")
 		text, rerr := h.reader(ctx, wsID, pageURL)

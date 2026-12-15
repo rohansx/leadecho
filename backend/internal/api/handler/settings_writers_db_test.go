@@ -49,7 +49,7 @@ func TestSettingsWritersChangeOnlyTheirKeyDB(t *testing.T) {
 	}
 	key := make([]byte, 32)
 
-	onb := NewOnboardingHandler(q, nil, nil, zerolog.Nop())
+	onb := NewOnboardingHandler(q, nil, zerolog.Nop())
 	call(onb.UpdateOnboarding, http.MethodPatch, `{"step":2}`)
 	onb.markOnboardingComplete(ctx, ws)
 	notif := NewNotificationHandler(q, "")
