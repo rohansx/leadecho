@@ -10,6 +10,16 @@ function stripQuery(url: unknown): unknown {
   return i === -1 ? url : url.slice(0, i);
 }
 
+// Replays record the page URL in rrweb "meta" frames (type 4); /invite?token=
+// would otherwise land in every recording of that page.
+export function stripSnapshotUrls(frames: unknown): void {
+  if (!Array.isArray(frames)) return;
+  for (const f of frames) {
+    const data = (f as { type?: number; data?: { href?: unknown } } | null)?.data;
+    if (data && typeof data.href === "string") data.href = stripQuery(data.href) as string;
+  }
+}
+
 // Loaded on demand so the library stays out of the first-paint bundle. Calls
 // chain on one promise, so init always runs before identify/reset.
 let loaded: Promise<typeof import("posthog-js").default> | undefined;
@@ -22,11 +32,15 @@ export function initAnalytics(): void {
     api_host: HOST,
     person_profiles: "identified_only",
     capture_pageview: "history_change",
+    // Session replay is switched on in the PostHog project settings. Every input
+    // is masked (passwords, API keys, invite and reset forms).
+    session_recording: { maskAllInputs: true },
     before_send: (event) => {
       if (!event) return event;
       for (const k of ["$current_url", "$referrer", "$initial_current_url", "$initial_referrer"]) {
         if (k in event.properties) event.properties[k] = stripQuery(event.properties[k]);
       }
+      if (event.event === "$snapshot") stripSnapshotUrls(event.properties.$snapshot_data);
       return event;
     },
   }));
