@@ -207,11 +207,26 @@ func TestPickSamples(t *testing.T) {
 		{URL: "b", Content: strings.Repeat("dup ", 20), CreatedAt: now},
 		{URL: "c", Content: strings.Repeat("x", 2000), CreatedAt: now.Add(-2 * time.Hour)},
 	}
-	got := pickSamples(posts, 3)
+	got := pickSamples(posts, 3, nil)
 	if len(got) != 3 || got[0].URL != "b" || got[1].URL != "c" || got[2].URL != "a" {
 		t.Fatalf("order/dedupe wrong: %+v", got)
 	}
 	if len([]rune(got[1].Text)) > maxSampleText {
 		t.Fatal("sample text not capped")
+	}
+}
+
+func TestPickSamplesKeepsOnlyOnTopicPosts(t *testing.T) {
+	fuzzy := monitor.Post{URL: "a", Title: "shoving random chatbot prompts", Content: strings.Repeat("figma ", 20)}
+	real := monitor.Post{URL: "b", Title: "Moving off Intercom", Content: "We are self hosting Chatwoot now and it handles WhatsApp fine."}
+	if mentions(fuzzy, "Chatwoot") || !mentions(real, "Chatwoot") || !mentions(real, "how do Chatwoot vs Intercom") {
+		t.Fatal("mentions should need every significant keyword word, and ignore short ones")
+	}
+	if mentions(real, "do it") {
+		t.Fatal("a keyword with no significant word proves nothing")
+	}
+	got := pickSamples([]monitor.Post{fuzzy, real}, 3, map[string]bool{"b": true})
+	if len(got) != 1 || got[0].URL != "b" {
+		t.Fatalf("off-topic sample kept: %+v", got)
 	}
 }
