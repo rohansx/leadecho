@@ -14,6 +14,14 @@ interface ListenerBuilderProps {
   onBack?: () => void;
 }
 
+// Listeners sit side by side so the whole step fits one screen; narrower screens fold to two, then one.
+const COLUMNS: Record<number, string> = {
+  1: "",
+  2: "lg:grid-cols-2",
+  3: "lg:grid-cols-2 xl:grid-cols-3",
+  4: "lg:grid-cols-2 2xl:grid-cols-4",
+};
+
 const initial = (goals: Goal[]): Record<string, ListenerState> =>
   Object.fromEntries(goals.map((g) => [g, { goal: g, steps: [], tests: [], samples: [], feedback: {}, included: true }]));
 
@@ -79,7 +87,7 @@ export function ListenerBuilder({ goals, platforms, creating, createError, onCre
             ? `${matched} posts from the last 7 days match your keywords. Rate a few, change anything that looks off, then create.`
             : "Each listener was tested live on public sources. Change anything that looks off, then create."}
       </p>
-      <div className="space-y-3 mb-5">
+      <div className={`grid gap-3 items-start mb-5 ${COLUMNS[Math.min(goals.length, 4)]}`}>
         {goals.map((g) => (
           <ListenerCard
             key={g}
@@ -98,7 +106,7 @@ export function ListenerBuilder({ goals, platforms, creating, createError, onCre
         </div>
       )}
       {createError && <p className="text-destructive text-sm mb-3">{createError}</p>}
-      <Button className="w-full" disabled={!done || creating || chosen.length === 0} onClick={() => onCreate(chosen)}>
+      <Button className={goals.length > 1 ? "w-full lg:w-auto lg:min-w-80 lg:ml-auto lg:flex" : "w-full"} disabled={!done || creating || chosen.length === 0} onClick={() => onCreate(chosen)}>
         {!done ? "Testing keywords..." : creating ? "Creating..." : `Create ${chosen.length} listener${chosen.length === 1 ? "" : "s"} & start scanning`}
       </Button>
     </div>
