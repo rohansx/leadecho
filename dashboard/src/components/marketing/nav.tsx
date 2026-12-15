@@ -28,8 +28,8 @@ export function MarketingNav() {
   return (
     <header
       className={cn(
-        "sticky top-0 z-40 border-b transition-[background-color,border-color] duration-300",
-        scrolled ? "mkt-veil mkt-nav border-border" : "border-transparent",
+        "mkt-nav sticky top-0 z-40 border-b transition-[background-color,border-color] duration-300",
+        scrolled ? "is-scrolled" : "border-transparent",
       )}
     >
       <div className={cn(container, "flex h-16 items-center gap-6")}>
