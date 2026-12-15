@@ -479,21 +479,8 @@ Be thorough with pain_points — think about what problems potential customers w
 	if err := json.Unmarshal([]byte(result), &pa); err != nil {
 		return nil, fmt.Errorf("parse product analysis: %w (raw: %s)", err, result)
 	}
-	pa.SuggestedPlatforms = defaultPlatforms(pa.SuggestedPlatforms)
 	pa.Archetype = NormalizeArchetype(pa.Archetype)
 	return &pa, nil
-}
-
-// defaultPlatforms drops opt-in platforms from suggestions. LinkedIn is the
-// priciest paid source and rarely yields leads, so users switch it on themselves.
-func defaultPlatforms(in []string) []string {
-	out := make([]string, 0, len(in))
-	for _, p := range in {
-		if !strings.EqualFold(p, "linkedin") {
-			out = append(out, p)
-		}
-	}
-	return out
 }
 
 // FilterMention is Stage 1 of the scoring pipeline: cheap spam and noise rejection.
