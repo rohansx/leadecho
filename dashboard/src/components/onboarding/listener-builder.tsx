@@ -63,6 +63,7 @@ export function ListenerBuilder({ goals, platforms, creating, createError, onCre
     });
   }
 
+  const matched = Object.values(states).reduce((n, s) => n + s.tests.reduce((m, t) => m + (t.error ? 0 : t.count), 0), 0);
   const chosen = Object.values(states)
     .filter((s) => s.included && s.proposal && s.proposal.keywords.length > 0)
     .map((s) => s.proposal as Proposal);
@@ -72,7 +73,11 @@ export function ListenerBuilder({ goals, platforms, creating, createError, onCre
       <p className="text-xs font-semibold text-primary uppercase tracking-wider mb-1">Step 3 of 4</p>
       <h1 className="font-[family-name:var(--font-head)] text-2xl mb-2">Your listeners</h1>
       <p className="text-muted-foreground text-sm mb-5">
-        Each listener was tested live on public sources. Rate the samples, tweak what it looks for, then create.
+        {!done
+          ? `Searching live posts for your keywords. ${matched} found so far.`
+          : matched > 0
+            ? `${matched} posts from the last 7 days match your keywords. Rate a few, change anything that looks off, then create.`
+            : "Each listener was tested live on public sources. Change anything that looks off, then create."}
       </p>
       <div className="space-y-3 mb-5">
         {goals.map((g) => (

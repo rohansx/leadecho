@@ -113,6 +113,7 @@ func (b *Builder) buildGoal(ctx context.Context, wsID string, bp BrandProfile, g
 		mu    sync.Mutex
 		posts []monitor.Post
 		hits  = map[string]int{}
+		onTop = map[string]bool{} // post URL -> it contains the keyword that found it
 		wg    sync.WaitGroup
 	)
 	since := time.Now().Add(-sampleLookback)
@@ -130,13 +131,18 @@ func (b *Builder) buildGoal(ctx context.Context, wsID string, bp BrandProfile, g
 				mu.Lock()
 				posts = append(posts, found...)
 				hits[kw] += len(found)
+				for _, f := range found {
+					if mentions(f, kw) {
+						onTop[f.URL] = true
+					}
+				}
 				mu.Unlock()
 			}(kw, pl)
 		}
 	}
 	wg.Wait()
 
-	emit("samples", SamplesEvent{Goal: g, Posts: pickSamples(posts, samplesPerListener)})
+	emit("samples", SamplesEvent{Goal: g, Posts: pickSamples(posts, samplesPerListener, onTop)})
 	p.Keywords = keepProductive(p.Keywords, hits)
 	emit("listener_proposal", p)
 }

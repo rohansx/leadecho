@@ -119,12 +119,31 @@ func TemplateProposal(goal Goal, bp BrandProfile, platforms []string) Proposal {
 	return p
 }
 
-// pickSamples returns up to n distinct posts, substantial ones first, newest first.
-func pickSamples(posts []monitor.Post, n int) []Sample {
+// mentions: the post contains every significant word of the keyword that
+// found it. Public search is fuzzy ("Chatwoot" also returns "chatbot" posts),
+// and a sample that has nothing to do with the keyword reads as a broken product.
+func mentions(p monitor.Post, keyword string) bool {
+	text := strings.ToLower(p.Title + " " + p.Content)
+	proved := false
+	for _, w := range strings.Fields(strings.ToLower(keyword)) {
+		if len(w) < 4 { // "how", "do", "vs": too common to prove anything
+			continue
+		}
+		if !strings.Contains(text, w) {
+			return false
+		}
+		proved = true
+	}
+	return proved
+}
+
+// pickSamples returns up to n distinct posts that are onTopic (by URL),
+// substantial ones first, newest first. A nil onTopic keeps every post.
+func pickSamples(posts []monitor.Post, n int, onTopic map[string]bool) []Sample {
 	seen := map[string]bool{}
 	var uniq []monitor.Post
 	for _, p := range posts {
-		if p.URL == "" || seen[p.URL] {
+		if p.URL == "" || seen[p.URL] || (onTopic != nil && !onTopic[p.URL]) {
 			continue
 		}
 		seen[p.URL] = true
