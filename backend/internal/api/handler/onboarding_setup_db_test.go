@@ -34,7 +34,7 @@ func TestCompleteRequestsTheFirstScanDB(t *testing.T) {
 	}
 	defer pool.Close()
 	q := database.New(pool)
-	h := NewOnboardingHandler(q, nil, nil, zerolog.Nop())
+	h := NewOnboardingHandler(q, nil, zerolog.Nop())
 	h.SetCredits(billing.New(q, true))
 	h.SetSetupFacts(true, true)
 

@@ -41,8 +41,6 @@ func TestDualWrite_Phase1(t *testing.T) {
 		logger,
 		"",
 		&llm.Stub{},
-		nil, nil, nil,
-		nil,
 		"",
 		publisher,
 		true, // streamsEnabled

@@ -91,7 +91,7 @@ export function MarketingFooter() {
           ))}
         </div>
         <div className="mt-12 flex flex-wrap justify-between gap-4 border-t border-border pt-6 text-[13px] text-muted-foreground">
-          <span>© 2026 LeadEcho. Released under the MIT License.</span>
+          <span>© 2026 LeadEcho. Released under the AGPL-3.0 license.</span>
           <Link to="/privacy" className="hover:text-foreground">
             Privacy
           </Link>

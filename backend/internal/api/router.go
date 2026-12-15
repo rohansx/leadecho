@@ -19,7 +19,6 @@ import (
 	"leadecho/internal/auth"
 	"leadecho/internal/automation" // automations (P2 #17)
 	"leadecho/internal/billing"
-	"leadecho/internal/browser"
 	"leadecho/internal/clientip"
 	"leadecho/internal/competitors"
 	"leadecho/internal/config"
@@ -43,7 +42,7 @@ import (
 	"leadecho/internal/tools"
 )
 
-func NewRouter(logger zerolog.Logger, db *pgxpool.Pool, redis *goredis.Client, cfg *config.Config, llmRouter *llm.Router, eventPublisher *publishers.Publisher, scrapling *browser.ScraplingClient, mon *monitor.Monitor, replyDrafter *reply.Drafter, kb *knowledge.Service, rs *researcher.Service) *chi.Mux {
+func NewRouter(logger zerolog.Logger, db *pgxpool.Pool, redis *goredis.Client, cfg *config.Config, llmRouter *llm.Router, eventPublisher *publishers.Publisher, mon *monitor.Monitor, replyDrafter *reply.Drafter, kb *knowledge.Service, rs *researcher.Service) *chi.Mux {
 	r := chi.NewRouter()
 
 	// Global middleware
@@ -185,7 +184,7 @@ func NewRouter(logger zerolog.Logger, db *pgxpool.Pool, redis *goredis.Client, c
 			r.Delete("/profiles/{id}", profiles.Delete)
 
 			// AI (intent classification + reply drafting)
-			aiHandler := handler.NewAIHandler(queries, llmRouter, scrapling, replyDrafter, eventPublisher, cfg.StreamsEnabled && cfg.StreamsReplyDrafterConsumerEnabled)
+			aiHandler := handler.NewAIHandler(queries, llmRouter, replyDrafter, eventPublisher, cfg.StreamsEnabled && cfg.StreamsReplyDrafterConsumerEnabled)
 			r.Post("/mentions/{id}/classify", aiHandler.Classify)
 			r.Post("/mentions/{id}/draft-reply", aiHandler.DraftReply)
 
@@ -333,7 +332,7 @@ func NewRouter(logger zerolog.Logger, db *pgxpool.Pool, redis *goredis.Client, c
 			r.Post("/streams/replays", streams.TriggerReplay)
 
 			// Onboarding wizard
-			onboarding := handler.NewOnboardingHandler(queries, scrapling, llmRouter, logger)
+			onboarding := handler.NewOnboardingHandler(queries, llmRouter, logger)
 			onboarding.SetCredits(credits)
 			if mon != nil && cfg.ShouldRunMonitor() {
 				onboarding.SetScanner(mon) // immediate first crawl; split deployments leave it to the worker tick

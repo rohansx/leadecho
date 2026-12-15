@@ -75,7 +75,7 @@ func TestOnboardingFlowDB(t *testing.T) {
 	defer site.Close()
 
 	scanner := &fakeBackfill{}
-	h := NewOnboardingHandler(q, nil, nil, zerolog.Nop())
+	h := NewOnboardingHandler(q, nil, zerolog.Nop())
 	h.fetch = onboarding.PlainFetcher(site.Client())
 	h.search = fakePublicSearch{}
 	h.SetScanner(scanner)

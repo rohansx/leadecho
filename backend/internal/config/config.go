@@ -174,10 +174,6 @@ type Config struct {
 	// automations (P2 #17): scheduler for user-enabled automations, runs wherever the monitor runs.
 	AutomationsEnabled bool `env:"AUTOMATIONS_ENABLED,default=true"`
 
-	// Scrapling (stealth sidecar used to read websites, e.g. onboarding)
-	ScraplingURL   string `env:"SCRAPLING_URL,default="`
-	ScraplingToken string `env:"SCRAPLING_TOKEN,default="`
-
 	// Redis Streams backbone
 	StreamsEnabled                     bool   `env:"STREAMS_ENABLED,default=false"`
 	StreamsDualWriteEnabled            bool   `env:"STREAMS_DUAL_WRITE_ENABLED,default=false"`

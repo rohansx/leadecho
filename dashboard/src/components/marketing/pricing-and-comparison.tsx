@@ -46,7 +46,7 @@ const compareRows: { cap: string; us: boolean | string; common: boolean | string
   { cap: "Scores fit with your customer profile", us: true, common: true, trigify: false },
   { cap: "Replies that read the whole thread", us: true, common: false, trigify: false },
   { cap: "Signups tracked per reply style", us: true, common: false, trigify: false },
-  { cap: "Open source", us: "MIT", common: false, trigify: false },
+  { cap: "Open source", us: "AGPL-3.0", common: false, trigify: false },
   { cap: "Self-host with your own AI keys", us: true, common: false, trigify: false },
   { cap: "Starting price", us: "Free", common: "$500+/mo", trigify: "$150/mo" },
 ];

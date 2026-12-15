@@ -71,7 +71,7 @@ func TestDraftWithVoiceDB(t *testing.T) {
 		return m.ID
 	}
 	gen := &captureGen{reply: "Use a durable queue with retries."}
-	d := NewDrafter(q, gen, nil, nil)
+	d := NewDrafter(q, gen, nil)
 	d.SetShortLinkBase("https://app.test")
 
 	t.Run("no profile, no url: derived voice, no link, no gating", func(t *testing.T) {
@@ -165,7 +165,7 @@ func TestDraftWithVoiceDB(t *testing.T) {
 		if err := q.SetDraftSettings(ctx, quiet, database.DraftSettings{AutoDraftDaily: &one}); err != nil {
 			t.Fatal(err)
 		}
-		no := NewDrafter(q, noReplyGen{gen}, nil, nil)
+		no := NewDrafter(q, noReplyGen{gen}, nil)
 		skipped := newMention(quiet)
 		if ok, err := no.AutoDraft(ctx, quiet, skipped); err != nil || ok {
 			t.Fatalf("not worth a reply: %v %v", ok, err)

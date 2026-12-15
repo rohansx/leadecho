@@ -10,7 +10,6 @@ import (
 
 	"leadecho/internal/ai"
 	"leadecho/internal/billing"
-	"leadecho/internal/browser"
 	"leadecho/internal/database"
 	"leadecho/internal/llm"
 	"leadecho/internal/monitor"
@@ -40,7 +39,6 @@ type KBRetriever interface {
 type Drafter struct {
 	q         *database.Queries
 	llmRouter llm.ReplyGenerator
-	scrapling *browser.ScraplingClient
 	kb        KBRetriever
 	shortBase string            // voice: public base for /r/{code} tracking links
 	credits   *billing.Credits  // billing: nil or unenforced never blocks
@@ -72,8 +70,8 @@ func (d *Drafter) SetCredits(c *billing.Credits) { d.credits = c }
 // SetShortLinkBase sets the public base URL used for tracked short links (voice).
 func (d *Drafter) SetShortLinkBase(base string) { d.shortBase = strings.TrimRight(base, "/") }
 
-func NewDrafter(q *database.Queries, llmRouter llm.ReplyGenerator, scrapling *browser.ScraplingClient, kb KBRetriever) *Drafter {
-	return &Drafter{q: q, llmRouter: llmRouter, scrapling: scrapling, kb: kb}
+func NewDrafter(q *database.Queries, llmRouter llm.ReplyGenerator, kb KBRetriever) *Drafter {
+	return &Drafter{q: q, llmRouter: llmRouter, kb: kb}
 }
 
 type DraftResult struct {
@@ -196,7 +194,7 @@ func (d *Drafter) draft(ctx context.Context, mention database.Mention, profileID
 		}, nil
 	}
 
-	threadCtx, _ := monitor.FetchThreadContext(ctx, d.q, d.scrapling, mention)
+	threadCtx, _ := monitor.FetchThreadContext(ctx, d.q, mention)
 
 	kbContext := ""
 	if d.kb != nil {

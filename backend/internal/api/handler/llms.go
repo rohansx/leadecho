@@ -2,11 +2,10 @@ package handler
 
 import "net/http"
 
-// llmsTxt is the llms.txt agent index (feature: growth). Keep identical to
-// landing/public/llms.txt; TestLLMSTxtMatchesLanding enforces it.
+// llmsTxt is the llms.txt agent index (feature: growth).
 const llmsTxt = `# LeadEcho
 
-> LeadEcho finds buying-intent social mentions (Reddit, Hacker News, X, LinkedIn, Bluesky, Dev.to and more), drafts replies grounded in your own knowledge base, tracks UTM clicks through to revenue, and syncs qualified leads to HubSpot or Attio. It closes the loop: reply -> posted -> clicked -> revenue. Open source (MIT), hosted at https://leadecho.app or self-hosted.
+> LeadEcho finds buying-intent social mentions (Reddit, Hacker News, X, LinkedIn, Bluesky, Dev.to and more), drafts replies grounded in your own knowledge base, tracks UTM clicks through to revenue, and syncs qualified leads to HubSpot or Attio. It closes the loop: reply -> posted -> clicked -> revenue. Open source (AGPL-3.0), hosted at https://leadecho.app or self-hosted.
 
 ## For agents
 
@@ -18,19 +17,9 @@ const llmsTxt = `# LeadEcho
 
 ## Docs
 
-- [Getting started](https://leadecho.app/docs/getting-started): sign up, add a URL, get a scored inbox
-- [API reference](https://leadecho.app/docs/api-reference): REST endpoints and payloads
-- [Webhooks](https://leadecho.app/docs/webhooks): outbound mention and lead events
-- [UTM tracking](https://leadecho.app/docs/utm-tracking): attribution from reply to revenue
-- [Knowledge base](https://leadecho.app/docs/knowledge-base): ground reply drafts in your docs
-- [Self-hosting](https://leadecho.app/docs/self-hosting): Docker Compose deployment
+- [README](https://github.com/rohansx/leadecho#readme): what it does, self-hosting, configuration
 - [Agent skills](https://github.com/rohansx/leadecho/tree/master/docs/skills): copy-paste prompts for Claude/ChatGPT via MCP (setup, triage, lead sweep, attribution review)
-
-## Optional
-
-- [Compare: SnitchFeed](https://leadecho.app/compare/snitchfeed)
-- [Compare: Octolens](https://leadecho.app/compare/octolens)
-- [Free Reddit + HN keyword tester](https://leadecho.app/tools/keyword-tester)
+- [Architecture notes](https://github.com/rohansx/leadecho/tree/master/docs): design docs for the backend, scoring and event pipeline
 - [Source code](https://github.com/rohansx/leadecho)
 `
 

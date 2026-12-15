@@ -1,280 +1,159 @@
+<div align="center">
+
 # LeadEcho
 
-**Find buyers before they find your competitors.**
+**Find the people already asking for what you sell.**
 
-LeadEcho monitors Reddit, Twitter/X, LinkedIn, Hacker News, Dev.to, Lobsters, and Indie Hackers for people actively describing the exact problem your product solves — then scores them by conversion probability, drafts AI replies from your knowledge base, and lets you post them with one click via the Chrome extension.
+LeadEcho reads Reddit, Hacker News, X, LinkedIn and developer communities on a schedule,<br>
+keeps the posts that look like someone who could buy, explains why, and drafts a reply you approve.
 
-→ **[Live demo](https://app.leadecho.io)** · **[Product Hunt](https://www.producthunt.com/posts/leadecho)** · **[Docs](./docs/)**
+[Hosted version](https://leadecho.app) · [Self-host](#self-hosting) · [Docs](./docs) · [Agent skills](./docs/skills)
 
----
+[![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](./LICENSE)
+![Go](https://img.shields.io/badge/Go-1.25-00ADD8?logo=go&logoColor=white)
+![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
+![Postgres](https://img.shields.io/badge/Postgres-16%20%2B%20pgvector-4169E1?logo=postgresql&logoColor=white)
+
+<img src="./docs/images/homepage.jpg" alt="LeadEcho homepage" width="100%">
+
+</div>
+
+## Why
+
+Keyword alerts tell you a word was mentioned. They don't tell you that someone in r/SaaS
+has a budget, a deadline and the exact problem you solve, buried 40 comments into a thread.
+
+LeadEcho reads the whole thread, scores every post for buying intent, and shows you the
+handful worth answering each day, with the reason it picked them and a first draft that
+answers the question before it mentions your product. You edit it and post it yourself.
+
+<img src="./docs/images/inbox.jpg" alt="The LeadEcho inbox reading a Reddit thread and scoring a buyer at 9.2" width="100%">
 
 ## Features
 
-- **Semantic pain-point matching** — Voyage AI embeddings match posts by meaning, not keyword strings
-- **4-stage AI scoring** — spam filter → semantic match → LLM intent classification → lead qualification
-- **Smart tiered inbox** — Leads Ready / Worth Watching / Informational, auto-ranked
-- **Chrome extension + side panel** — passive signal collection, reply queue with one-click posting
-- **Human-mimicry typing** — Gaussian keystroke timing so replies look natural
-- **UTM attribution** — unique short links per reply, track clicks → signups → revenue
-- **Knowledge base RAG** — AI replies grounded in your own docs, not hallucinated
-- **Webhook notifications** — Slack, Discord, email alerts for high-intent mentions
-- **CRM sync** — new leads, stage changes and conversions pushed to HubSpot, Attio, or any HMAC-signed webhook
-- **ICP fit score** — every enriched lead gets a 0–100% fit score from profile match, intent, and GitHub signals
-- **Multi-provider AI** — BYOK: NVIDIA Nemotron, DeepSeek, GLM (ZhipuAI), OpenAI, Anthropic, or any compatible API
-- **X, LinkedIn and Reddit via treg** — hosted search API, no browser cookies or logged-in sessions
-- **Full E2E test suite** — 86 Playwright tests covering auth, inbox, pipeline, keywords, profiles, analytics, and more
-- **Astro landing page** — interactive 3D hero with React Three Fiber and Framer Motion
+**Finding**
+- **10 sources:** Reddit (posts and comments), Hacker News, X, LinkedIn, Bluesky, Dev.to, Lobsters, Indie Hackers, Google News and web-wide search through Exa.
+- **Meaning, not keywords:** posts are matched against the pain points you describe using embeddings, then classified by an LLM (`buy_signal`, `recommendation_ask`, `comparison`, `complaint`).
+- **Zero-config onboarding:** paste your URL; LeadEcho reads your site and writes your profile, pain points and starting keywords.
+- **Hiring and company signals:** companies hiring for the role your product replaces, with the people to contact.
+- **Competitor watch:** people complaining about, or comparing, the tools you replace.
 
----
+**Replying**
+- **Drafts grounded in your docs:** replies draw on a knowledge base built from your site, so they answer with facts instead of filler.
+- **Community-aware:** subreddit rules are checked before you post, and Hacker News drafts are never written automatically.
+- **Chrome extension:** a side panel with your reply queue on Reddit, X, LinkedIn and HN.
 
-## Self-host in 5 minutes
+**Closing the loop**
+- **Attribution:** each reply gets a tracked link, so you can see clicks, signups and revenue per thread.
+- **CRM sync:** leads, stage changes and conversions go to HubSpot, Attio or a signed webhook.
+- **MCP server and REST API:** work your inbox from Claude, ChatGPT or your own scripts ([agent skills](./docs/skills)).
+- **Bring your own model:** Anthropic, OpenAI, DeepSeek, GLM, NVIDIA, OpenRouter or Ollama.
 
-### Prerequisites
+## Self-hosting
 
-- Docker + Docker Compose
-- An AI provider API key: NVIDIA, DeepSeek, GLM (ZhipuAI), OpenAI, or Anthropic
-
-### 1. Clone and configure
+You need Docker with Compose and an API key for one LLM provider.
 
 ```bash
-git clone https://github.com/your-org/leadecho
+git clone https://github.com/rohansx/leadecho.git
 cd leadecho
 cp .env.example .env
 ```
 
-Open `.env` and set at minimum:
+Edit `.env`. These are the lines the bundled stack needs:
 
 ```env
-JWT_SECRET=<random 32+ char string>
-DEEPSEEK_API_KEY=sk-...          # or NVIDIA_API_KEY / GLM_API_KEY / OPENAI_API_KEY
-RESEND_API_KEY=re_...            # optional — enables email verification, password reset, welcome emails
+POSTGRES_PASSWORD=<a strong password>
+DATABASE_URL=postgres://leadecho:<same password>@postgres:5432/leadecho_dev?sslmode=disable
+REDIS_URL=redis://redis:6379/0
+FRONTEND_URL=http://localhost:3100
+ANTHROPIC_API_KEY=sk-ant-...      # or OPENAI_API_KEY, DEEPSEEK_API_KEY, OPENROUTER_API_KEY, ...
+VOYAGE_API_KEY=                   # optional: embeddings for meaning-based matching
 ```
 
-### 2. Start services
+Start it:
 
 ```bash
-# Start Postgres + Redis
-docker compose up -d
-
-# Run database migrations
-make migrate-up
-
-# Build and start API + dashboard
-make up
+docker compose -f docker-compose.dokploy.yml up -d --build
 ```
 
-| Service | URL |
+Open http://localhost:3100, create an account and paste your product's URL. Migrations run
+automatically before the API starts. This is the same compose file that runs leadecho.app.
+
+### Before you expose it
+
+1. Put it behind HTTPS (Caddy, Traefik, nginx) and set `FRONTEND_URL` to the public URL.
+2. Set `ENVIRONMENT=production`. The API then refuses to start without a strong `JWT_SECRET`
+   and a different `ENCRYPTION_KEY` (`openssl rand -hex 32` for each). Don't change
+   `ENCRYPTION_KEY` later: stored provider keys and CRM tokens would become unreadable.
+3. Set `TRUSTED_PROXY_HOPS` to the number of proxies in front of the API, so rate limits see real client IPs.
+4. Optional: `RESEND_API_KEY` for email verification and password reset, and Google or GitHub
+   OAuth apps with the callback `<FRONTEND_URL>/api/v1/auth/<provider>/callback`.
+
+### Sources and their keys
+
+| Source | Needs |
 |---|---|
-| Dashboard | http://localhost:3100 |
-| API | http://localhost:8090 |
-| Postgres | localhost:5433 |
-| Redis | localhost:6380 |
+| Reddit, Hacker News, Dev.to, Lobsters, Indie Hackers | Nothing (public APIs). Reddit OAuth (`REDDIT_CLIENT_ID`) raises rate limits. |
+| Google News | `GOOGLE_NEWS_ENABLED=true` |
+| Bluesky | `BLUESKY_HANDLE` and `BLUESKY_APP_PASSWORD` |
+| X and LinkedIn | `TREG_TOKEN` ([treg](./docs/treg-integration.md), a hosted search API; no cookies or logged-in sessions) |
+| Web-wide search | `EXA_API_KEY` |
 
-### 3. Register and onboard
-
-1. Go to http://localhost:3100 and click **Get Started**
-2. Register with email/password
-3. Follow the 4-step onboarding wizard to set up pain-point profiles and keywords
-4. The monitor starts scanning Reddit, HN, Dev.to, Lobsters, and Indie Hackers automatically every 5 minutes
-
----
-
-## Platform setup
-
-### Reddit & Hacker News (no setup)
-Work out of the box using public APIs. No account needed.
-
-### Dev.to, Lobsters, Indie Hackers (no setup)
-Also public — no authentication required.
-
-### Twitter/X and LinkedIn (treg)
-
-Set `TREG_TOKEN` in `.env` (see `docs/treg-integration.md`). No browser cookies needed; without it X and LinkedIn are not monitored.
-
-### Website reading (Scrapling, optional)
-
-Onboarding reads your product site with a plain fetch, falling back to the Scrapling sidecar:
-
-```bash
-docker compose --profile browser-scrapling up -d
-```
-
----
-
-## CRM & webhooks
-
-Configure in **Settings → CRM & Webhooks**. Events: `lead.created`, `lead.stage_changed`, `conversion.recorded`.
-
-- **HubSpot**: private app token with `crm.objects.contacts.write`. New leads become contacts; stages map to `lifecyclestage` (prospect→lead, qualified→SQL, engaged→opportunity, converted→customer).
-- **Attio**: workspace token with record + note read-write scopes. New leads become People; stage changes and conversions are added as notes.
-- **Signed webhook** (Zapier, Make, n8n, your own endpoint): HTTPS only. Verify each request:
-
-```text
-X-LeadEcho-Timestamp: 1700000000
-X-LeadEcho-Signature: sha256=<hex HMAC-SHA256(secret, timestamp + "." + raw_body)>
-```
-
-Reject timestamps older than ~5 minutes. Delivery is best-effort (no retries yet).
-
----
-
-## Chrome Extension
-
-Install from the Chrome Web Store (link coming) or load unpacked:
-
-```bash
-cd extension
-pnpm install
-pnpm build
-# Load the dist/ folder in chrome://extensions → "Load unpacked"
-```
-
-Then in the extension Settings tab:
-- **Backend URL**: `http://localhost:8090` (or your hosted URL)
-- **Extension Key**: generate one in the dashboard under **Settings → Extension Token**
-
----
-
-## Architecture
-
-```
-┌─────────────────────────────────────────────────┐
-│  dashboard/ (React, Vite, TanStack Router)      │
-│  landing/   (Astro, React, Three.js)             │
-│  extension/ (WXT + MV3 Chrome extension)         │
-└────────────────┬────────────────────────────────┘
-                 │ HTTP
-┌────────────────▼────────────────────────────────┐
-│  backend/ (Go, Chi, pgx/v5)                     │
-│  ├─ api/          HTTP handlers + middleware     │
-│  ├─ auth/         JWT + Google OAuth             │
-│  ├─ monitor/      9 crawlers (8 platforms + web-wide Exa) │
-│  │   └─ scorer/   4-stage AI scoring pipeline    │
-│  ├─ browser/      Scrapling website reader       │
-│  ├─ embedding/    Voyage AI client               │
-│  └─ database/     sqlc-generated queries         │
-└────────────────┬────────────────────────────────┘
-                 │
-   ┌─────────────┴──────────────┐
-   │ PostgreSQL (pgvector)      │
-   │ Redis (session cache)      │
-   └────────────────────────────┘
-```
-
-### Monitor dispatch (every 5 minutes)
-
-| Platform | Method | Fallback |
-|---|---|---|
-| Reddit | Reddit OAuth, else treg | Public JSON API |
-| Twitter/X | treg (`TREG_TOKEN`) | — |
-| LinkedIn | treg (`TREG_TOKEN`) | — |
-| Web (Exa) | Exa semantic search (needs `EXA_API_KEY`) | — |
-| HN, Dev.to, Lobsters, IH | Direct API | — |
-
-### 4-stage scoring pipeline
-
-1. **Rules filter** — minimum length, spam patterns
-2. **Semantic match** — Voyage AI cosine similarity against pain-point profiles (threshold: 0.40)
-3. **Intent classification** — LLM labels: `buy_signal`, `recommendation_ask`, `complaint`, `comparison`, `general`
-4. **Lead qualification** — auto-creates lead for score ≥ 7.0
-
----
-
-## Environment variables
-
-| Variable | Required | Description |
-|---|---|---|
-| `DATABASE_URL` | ✓ | PostgreSQL connection string |
-| `REDIS_URL` | ✓ | Redis connection string |
-| `JWT_SECRET` | ✓ | JWT signing secret (32+ chars) |
-| `DEEPSEEK_API_KEY` | one of | DeepSeek key for AI scoring |
-| `NVIDIA_API_KEY` | one of | NVIDIA Nemotron key for AI scoring |
-| `GLM_API_KEY` | one of | GLM (ZhipuAI) key for AI scoring |
-| `OPENAI_API_KEY` | one of | OpenAI key for AI scoring (also used for Anthropic-compatible) |
-| `VOYAGE_API_KEY` | | Voyage AI for embeddings (falls back to keyword matching) |
-| `EXA_API_KEY` | | Exa web-wide discovery source (add `exa` to a keyword's platforms; skipped if unset) |
-| `RESEND_API_KEY` | | Resend for auth + notification emails. When set, password accounts must verify their email and password reset works; when unset, new accounts are auto-verified |
-| `SCRAPLING_URL` | | Scrapling website-reader sidecar URL (onboarding) |
-| `SCRAPLING_TOKEN` | | Scrapling auth token |
-| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | | Enables "Continue with Google" |
-| `GOOGLE_REDIRECT_URL` | | Default `FRONTEND_URL/api/v1/auth/google/callback` (register it in Google Cloud) |
-| `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` | | Enables "Continue with GitHub" |
-| `GITHUB_REDIRECT_URL` | | Default `FRONTEND_URL/api/v1/auth/github/callback` (register it in the GitHub OAuth app) |
-| `FRONTEND_URL` | | Public app URL, used for OAuth redirects and email links (default: http://localhost:3100) |
-| `TRUSTED_PROXY_HOPS` | | Number of reverse proxies in front of the API whose `X-Forwarded-For` is trusted for client IPs (rate limits, logs). Default `0` (never trust it). Count each proxy that appends the header: `1` for Traefik → API, `2` for Traefik → dashboard nginx → API |
-| `PORT` | | API port (default: 8090) |
-| `ENVIRONMENT` | | `development` or `production` |
-
----
-
-## Production checklist
-
-Before the first deploy (and after pulling a release that adds settings):
-
-1. `ENVIRONMENT=production`. The API then refuses to boot without a strong `JWT_SECRET` and a different `ENCRYPTION_KEY` (`openssl rand -hex 32` for each). Changing `ENCRYPTION_KEY` later makes stored BYOK keys and CRM tokens unreadable.
-2. `FRONTEND_URL` set to the public https URL. OAuth callbacks and tracked short links are built from it.
-3. `TRUSTED_PROXY_HOPS` matching your proxy chain (see the table above). Too low: everyone shares one rate-limit bucket. Too high: clients can spoof their IP.
-4. `RESEND_API_KEY`, with the sending domain verified in Resend, so verification and password-reset emails are sent.
-5. Google and/or GitHub OAuth apps, each with the callback `<FRONTEND_URL>/api/v1/auth/<provider>/callback`.
-6. An LLM key (`ANTHROPIC_API_KEY` or another provider) and an embeddings key (`VOYAGE_API_KEY`, or an OpenAI/GLM key in Settings), or the knowledge base and pain-point matching stay off.
-7. Migrations run automatically through the `migrate` service; the API waits for it, so a failed migration shows up as an API that never starts. Check the `migrate` logs first.
+Every variable is documented in [`.env.example`](./.env.example).
 
 ## Development
 
+Requirements: Go 1.25, Node 22 with pnpm, Docker.
+
 ```bash
-# Install all dependencies
-make install
-
-# Start everything (DB + API + dashboard)
-make up
-
-# Watch logs
-make logs
-
-# Run migrations
-make migrate-up
-
-# Generate sqlc types after SQL changes
-make sqlc
-
-# Type check frontend
-make web-check
-
-# Run Go tests
-make api-test
-
-# Run E2E tests (Playwright — 86 tests)
-make e2e
-
-# Format code
-make fmt
+make install   # Go tools, dashboard dependencies
+make up        # Postgres + Redis in Docker, API on :8090, dashboard on :3100
+make logs      # tail both
+make down      # stop everything
 ```
 
----
-
-## Tech stack
-
-| Layer | Tech |
+| Command | What it does |
 |---|---|
-| Backend | Go 1.23, Chi router, pgx/v5, sqlc, zerolog |
-| Database | PostgreSQL 16 + pgvector |
-| Cache | Redis 7 |
-| Frontend | React 18, Vite, TanStack Router, TanStack Query, Tailwind |
-| Landing | Astro 4, React 18, Three.js, Framer Motion |
-| Extension | WXT 0.19, MV3, React |
-| AI | NVIDIA Nemotron, DeepSeek, GLM (ZhipuAI), OpenAI, Anthropic (BYOK); Voyage AI (embeddings) |
-| Email | Resend |
-| Website reading | Scrapling |
-| Testing | Playwright (86 E2E tests)
+| `make api-test` | Go tests (database tests run when Postgres is up) |
+| `make web-check` | TypeScript check for the dashboard |
+| `cd .e2e && npx playwright test` | Playwright end-to-end tests (see [`.e2e/E2E-NOTES.md`](./.e2e/E2E-NOTES.md)) |
+| `make migrate-new name=...` | New Goose migration in `backend/migrations` |
+| `make sqlc` | Regenerate Go code after changing SQL in `backend/internal/database/queries` |
+| `make extension` | Build and zip the Chrome extension (downloadable from Settings) |
 
----
+## How it works
 
-## License
+```
+             ┌──────────────── every few minutes ────────────────┐
+             ▼                                                   │
+   Reddit · HN · X · LinkedIn · Bluesky · Dev.to · ...           │
+             │                                                   │
+             ▼                                                   │
+   rules filter ─▶ embedding match ─▶ LLM intent + lead score    │
+   (spam, length)  (your pain points)  (why it's a lead)         │
+             │                                                   │
+             ▼                                                   │
+   inbox ─▶ draft reply (knowledge base) ─▶ you post ─▶ tracked link ─▶ CRM
+```
 
-MIT — see [LICENSE](./LICENSE)
-
----
+| Path | What lives there |
+|---|---|
+| `backend/` | Go API and worker: chi, pgx, sqlc, Goose migrations |
+| `backend/internal/monitor` | Source crawlers, scoring pipeline, hiring and competitor signals |
+| `backend/internal/llm` | Provider router (BYOK), prompts, cost tracking |
+| `backend/internal/mcp` | MCP server for agents |
+| `dashboard/` | React 19, Vite, TanStack Router, Tailwind 4: the landing page and the app |
+| `extension/` | Chrome extension (WXT, Manifest V3) |
+| `identity-engine/` | Python sandbox that links a post's author to a real person and company |
+| `docs/` | Architecture notes and [agent skills](./docs/skills) |
 
 ## Contributing
 
-Issues and PRs welcome. Please open an issue first for substantial changes.
+Issues and pull requests are welcome. For anything larger than a bug fix, please open an
+issue first so we can agree on the approach. Run `make api-test` and `make web-check` before
+sending a PR.
+
+## License
+
+[AGPL-3.0](./LICENSE). You can use, modify and self-host LeadEcho freely. If you run a
+modified version as a service for others, you must publish your changes under the same license.

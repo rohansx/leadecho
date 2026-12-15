@@ -46,6 +46,5 @@ pgdata/
 .illuminate/
 .claude/settings.local.json
 
-# growth: landing build outputs
-landing/dist/
-landing/.astro/
+# Chrome extension build output (lives in extension/.output)
+/chrome-mv3/

@@ -349,7 +349,7 @@ WORKER_HEALTH_PORT=8091
 # enable individual consumer flags as needed
 ```
 
-`docker-compose.prod.yml` includes a `worker` service with this layout. Scale workers horizontally with distinct `STREAMS_CONSUMER_NAME` values.
+Run it as an extra compose service built from `backend/Dockerfile` with `entrypoint: ["/leadecho-worker"]` and the variables above. Scale workers horizontally with distinct `STREAMS_CONSUMER_NAME` values.
 
 ### Prometheus metrics
 

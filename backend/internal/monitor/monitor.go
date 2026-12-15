@@ -14,7 +14,6 @@ import (
 	"github.com/rs/zerolog"
 
 	"leadecho/internal/billing"
-	"leadecho/internal/browser"
 	"leadecho/internal/crmsync"
 	"leadecho/internal/database"
 	"leadecho/internal/events/publishers"
@@ -36,14 +35,13 @@ type Monitor struct {
 	q                 *database.Queries
 	logger            zerolog.Logger
 	resendAPIKey      string
-	redditBackoffNs   atomic.Int64             // unix-nano; skip Reddit crawls until then (set on 429/403). Atomic: scans run concurrently.
-	scanning          sync.Map                 // workspaceID -> struct{}; prevents overlapping scans of one workspace
-	scanRetry         sync.Map                 // retryKey -> time.Time a refused paid search may be tried again
-	painPointsChecked sync.Map                 // workspaceID -> struct{}; pain-point embedding backfill done
-	llmRouter         llm.MentionScorer        // workspace-aware LLM/embedding router
-	scrapling         *browser.ScraplingClient // Scrapling website-reading sidecar (nil if not configured)
-	exaAPIKey         string                   // Exa web-search API key (empty disables the exa source)
-	serp              *treg.Client             // Google searches for search_rank (platform-paid); nil = off
+	redditBackoffNs   atomic.Int64      // unix-nano; skip Reddit crawls until then (set on 429/403). Atomic: scans run concurrently.
+	scanning          sync.Map          // workspaceID -> struct{}; prevents overlapping scans of one workspace
+	scanRetry         sync.Map          // retryKey -> time.Time a refused paid search may be tried again
+	painPointsChecked sync.Map          // workspaceID -> struct{}; pain-point embedding backfill done
+	llmRouter         llm.MentionScorer // workspace-aware LLM/embedding router
+	exaAPIKey         string            // Exa web-search API key (empty disables the exa source)
+	serp              *treg.Client      // Google searches for search_rank (platform-paid); nil = off
 	eventPublisher    *publishers.Publisher
 	enricher          LeadEnricher
 	streamsEnabled    bool
@@ -100,13 +98,12 @@ type WorkflowRunner interface {
 
 func (m *Monitor) SetWorkflows(w WorkflowRunner) { m.workflows = w }
 
-func New(q *database.Queries, logger zerolog.Logger, resendAPIKey string, llmRouter llm.MentionScorer, scrapling *browser.ScraplingClient, exaAPIKey string, eventPublisher *publishers.Publisher, streamsEnabled, streamsDualWrite, inlineFallback, qualifierAsync bool, enricher LeadEnricher) *Monitor {
+func New(q *database.Queries, logger zerolog.Logger, resendAPIKey string, llmRouter llm.MentionScorer, exaAPIKey string, eventPublisher *publishers.Publisher, streamsEnabled, streamsDualWrite, inlineFallback, qualifierAsync bool, enricher LeadEnricher) *Monitor {
 	return &Monitor{
 		q:                q,
 		logger:           logger,
 		resendAPIKey:     resendAPIKey,
 		llmRouter:        llmRouter,
-		scrapling:        scrapling,
 		exaAPIKey:        exaAPIKey,
 		eventPublisher:   eventPublisher,
 		enricher:         enricher,
@@ -131,9 +128,6 @@ func (m *Monitor) Run(ctx context.Context, interval time.Duration) {
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
 
-	engagementTicker := time.NewTicker(30 * time.Minute)
-	defer engagementTicker.Stop()
-
 	go m.watchManualScans(ctx)    // ops: "scan now" requests
 	go m.watchKeywordReviews(ctx) // Pro: the keyword judge, weekly
 	go m.watchSearchRank(ctx)     // lead threads that rank in web search, weekly
@@ -148,8 +142,6 @@ func (m *Monitor) Run(ctx context.Context, interval time.Duration) {
 			return
 		case <-ticker.C:
 			m.tick(ctx)
-		case <-engagementTicker.C:
-			m.CheckReplyEngagements(ctx)
 		}
 	}
 }

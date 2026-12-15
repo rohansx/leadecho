@@ -9,13 +9,13 @@ const commands = {
   docker: [
     "git clone https://github.com/rohansx/leadecho.git",
     "cd leadecho",
-    "cp .env.example .env    # add your AI keys",
-    "docker compose up -d",
+    "cp .env.example .env    # add secrets + an AI key",
+    "docker compose -f docker-compose.dokploy.yml up -d --build",
   ],
   source: [
     "git clone https://github.com/rohansx/leadecho.git",
-    "cd leadecho/backend && go run ./cmd/api",
-    "cd ../dashboard && pnpm install && pnpm dev",
+    "cd leadecho && make install",
+    "make up    # Postgres, Redis, API, dashboard",
   ],
 };
 type Tab = keyof typeof commands;
@@ -44,7 +44,7 @@ export function TerminalInstall() {
             Run the whole thing on your own servers.
           </h2>
           <p className="mt-5 max-w-md text-white/65">
-            MIT licensed, one repository, one compose file. The full product with no feature gates. You pay only for
+            AGPL-3.0 licensed, one repository, one compose file. The full product with no feature gates. You pay only for
             your own AI usage, and your data never leaves your infrastructure.
           </p>
           <Cabinet theme="dark" play className="mt-10 max-w-[340px]" intensity={0.6} label="A server rack with blades sliding out" />

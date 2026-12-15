@@ -1,5 +1,5 @@
-# Standalone dashboard image: serves the SPA at / (via redirect) and /app/,
-# without the separate landing/ Astro project. Used for quick single-service deploys.
+# Dashboard image: builds the React app (landing page + dashboard) and serves
+# it with nginx, proxying /api to the api service.
 FROM node:22-alpine AS builder
 
 WORKDIR /app

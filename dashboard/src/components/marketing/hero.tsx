@@ -113,7 +113,7 @@ function ProofStrip() {
       <ul className={cn(container, "flex flex-wrap items-center justify-between gap-x-10 gap-y-2 py-4 text-[14px] text-foreground-soft")}>
         <li>
           <a href={GITHUB_URL} target="_blank" rel="noreferrer" className="underline decoration-border underline-offset-4 hover:text-foreground">
-            MIT licensed, open source
+            AGPL-3.0, open source
           </a>
         </li>
         <li>Reddit, HN, X, LinkedIn and more</li>
