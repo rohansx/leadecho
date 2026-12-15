@@ -34,7 +34,11 @@ export function initAnalytics(): void {
     capture_pageview: "history_change",
     // Session replay is switched on in the PostHog project settings. Every input
     // is masked (passwords, API keys, invite and reset forms).
-    session_recording: { maskAllInputs: true },
+    session_recording: {
+      maskAllInputs: true,
+      // If network capture is turned on, keep tokens out of recorded request URLs.
+      maskCapturedNetworkRequestFn: (req) => ({ ...req, name: stripQuery(req.name) as string }),
+    },
     before_send: (event) => {
       if (!event) return event;
       for (const k of ["$current_url", "$referrer", "$initial_current_url", "$initial_referrer"]) {
