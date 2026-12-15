@@ -110,7 +110,7 @@ function OnboardingPage() {
 
   return (
     <div className="fixed inset-0 z-[9999] flex flex-col items-center justify-center p-6 bg-background overflow-hidden">
-      <div className="relative z-10 w-full max-w-[680px] bg-card border border-border shadow-lg p-8 max-h-[92vh] overflow-y-auto">
+      <div className={`relative z-10 w-full ${step === "listeners" && goals.length > 1 ? "max-w-[1600px]" : "max-w-[680px]"} bg-card border border-border shadow-lg p-8 max-h-[92vh] overflow-y-auto`}>
         <div className="mb-6">
           <Logo className="text-xl [&>svg]:size-7" />
         </div>
