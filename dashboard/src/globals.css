@@ -218,10 +218,16 @@
 .mkt .mkt-veil.border-border { border-color: rgba(255, 255, 255, 0.7); }
 .dark .mkt .mkt-veil { background: linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.01)), rgba(10, 10, 12, 0.55); }
 .dark .mkt .mkt-veil.border-border { border-color: rgba(255, 255, 255, 0.1); }
-/* The scrolled nav sits over headings and text, so it is nearly solid page
-   colour: a see-through bar makes the words under it collide with the links. */
-.mkt .mkt-veil.mkt-nav { background: color-mix(in oklab, var(--background) 96%, transparent); }
-.dark .mkt .mkt-veil.mkt-nav { background: color-mix(in oklab, var(--background) 97%, transparent); }
+/* The nav: frosted glass. The blur is always on (only the tint fades in on
+   scroll): Chrome can skip a backdrop blur that is switched on mid-transition,
+   which left headings sharp under the links. 16px is enough to make text
+   unreadable without smearing the page colours into bands. */
+.mkt .mkt-nav {
+  backdrop-filter: blur(16px) saturate(160%);
+  -webkit-backdrop-filter: blur(16px) saturate(160%);
+}
+.mkt .mkt-nav.is-scrolled { background: linear-gradient(180deg, rgba(255, 255, 255, 0.62), rgba(255, 255, 255, 0.42)); border-color: rgba(255, 255, 255, 0.7); }
+.dark .mkt .mkt-nav.is-scrolled { background: linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.02)), rgba(10, 10, 12, 0.5); border-color: rgba(255, 255, 255, 0.1); }
 /* A grid of cells inside one pane: hairlines between cells, the pane's own
    rim outside (overflow clips the lines on the outer edges). */
 .mkt .mkt-cells > * { box-shadow: 1px 0 0 rgba(24, 24, 27, 0.08), 0 1px 0 rgba(24, 24, 27, 0.08); }
@@ -238,10 +244,10 @@
 .dark .mkt .mkt-glass-btn:hover { background-color: rgba(255, 255, 255, 0.12); }
 /* Solid fallback where blur is unsupported or the viewer asks for less transparency. */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .mkt .mkt-glass, .mkt .mkt-veil, .mkt .mkt-glass-btn { background: var(--card); }
+  .mkt .mkt-glass, .mkt .mkt-veil, .mkt .mkt-glass-btn, .mkt .mkt-nav.is-scrolled { background: var(--card); }
 }
 @media (prefers-reduced-transparency: reduce) {
-  .mkt .mkt-glass, .mkt .mkt-veil, .mkt .mkt-glass-btn { background: var(--card); backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .mkt .mkt-glass, .mkt .mkt-veil, .mkt .mkt-glass-btn, .mkt .mkt-nav.is-scrolled { background: var(--card); backdrop-filter: none; -webkit-backdrop-filter: none; }
   .mkt-aura { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .mkt-aura::before { animation: none; } }
