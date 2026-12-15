@@ -187,7 +187,8 @@ export function TeamCard() {
             {link && (
               <div className="flex items-center gap-2 rounded-lg border border-border p-2 text-xs">
                 <span className="text-muted-foreground">No email was sent. Share this link (works once, 7 days):</span>
-                <code className="min-w-0 flex-1 truncate">{link}</code>
+                {/* ph-no-capture: PostHog replay blanks this one-time link */}
+                <code className="ph-no-capture min-w-0 flex-1 truncate">{link}</code>
                 <button type="button" aria-label="Copy invite link" onClick={() => void navigator.clipboard.writeText(link)}>
                   <Copy className="h-3.5 w-3.5" />
                 </button>
