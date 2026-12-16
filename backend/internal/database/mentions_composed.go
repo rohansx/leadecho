@@ -15,7 +15,7 @@ import (
 type ListMentionsComposedParams struct {
 	WorkspaceID    string
 	Tier           string // "", leads_ready, worth_watching, filtered
-	Queue          string // "", action_required, auto_flowing, escalations, all
+	Queue          string // "", action_required, auto_flowing, escalations, replied, won, all
 	ActionKind     string // "", ready_to_send, needs_draft, needs_review, older (action_required)
 	EscalationKind string // legacy alias for action_kind on escalations queue
 	Status         string
@@ -100,6 +100,10 @@ func (p ListMentionsComposedParams) buildWhere() (string, []any) {
 				)
 			)`)
 		}
+	case "replied":
+		clauses = append(clauses, repliedPredicate())
+	case "won":
+		clauses = append(clauses, wonPredicate())
 	case "all":
 		// Hide spam/archived by default, but an explicit status filter for them
 		// must win, or archived/spam mentions are unreachable from the UI.
@@ -166,12 +170,16 @@ var leadIntents = []IntentType{IntentTypeBuySignal, IntentTypeRecommendationAsk,
 // company signals at the balanced line (LeadLine). Every query using it binds
 // the workspace id as $1: the line is then looked up once, where a per-row
 // lookup cost ~80ms on a 40k-mention workspace.
-func leadIntentPredicate() string {
+func leadIntentPredicate() string { return leadRowSQL("") }
+
+// leadRowSQL is IsLead as SQL: col prefixes the row's columns ("" or "m."),
+// and $1 must be the workspace id.
+func leadRowSQL(col string) string {
 	names := make([]string, len(leadIntents))
 	for i, in := range leadIntents {
 		names[i] = "'" + string(in) + "'"
 	}
-	return fmt.Sprintf("%s AND intent IN (%s)", leadScoreSQL("", "$1"), strings.Join(names, ", "))
+	return fmt.Sprintf("%s AND %sintent IN (%s)", leadScoreSQL(col, "$1"), col, strings.Join(names, ", "))
 }
 
 // IsLead is the same rule for a row in hand; postLine is the workspace's
@@ -201,6 +209,26 @@ func replyDraftOrApprovedExists() string {
 		)`
 }
 
+// repliedPredicate: leads the customer answered, by marking them replied or
+// posting a reply. Archived ones stay: archiving tidies the inbox, it does not
+// undo the reply.
+func repliedPredicate() string {
+	return `status <> 'spam' AND (status = 'replied' OR EXISTS (
+			SELECT 1 FROM replies r
+			WHERE r.mention_id = mentions.id AND r.workspace_id = mentions.workspace_id
+			AND r.status = 'posted'
+		))`
+}
+
+// wonPredicate: leads whose pipeline entry reached "converted".
+func wonPredicate() string {
+	return `EXISTS (
+			SELECT 1 FROM leads l
+			WHERE l.mention_id = mentions.id AND l.workspace_id = mentions.workspace_id
+			AND l.stage = 'converted'
+		)`
+}
+
 func replyNoneExists() string {
 	return `NOT EXISTS (
 					SELECT 1 FROM replies r
@@ -213,15 +241,17 @@ func readyToSendPredicate() string {
 	return `(
 		` + leadIntentPredicate() + `
 		AND NOT COALESCE((scoring_metadata->>'needs_escalation')::boolean, false)
+		AND status <> 'replied'
 		AND ` + replyDraftOrApprovedExists() + `
 	)`
 }
 
 // actionRequiredPredicate is what the inbox asks the customer to act on. A
-// draft or a review flag does not keep a mention here once it is archived or
-// marked spam: every list and count of the queue goes through this.
+// draft or a review flag does not keep a mention here once it is archived,
+// marked spam or marked replied (it moves to the replied queue): every list
+// and count of the queue goes through this.
 func actionRequiredPredicate() string {
-	return `(status NOT IN ('spam', 'archived') AND (
+	return `(status NOT IN ('spam', 'archived', 'replied') AND (
 		` + readyToSendPredicate() + `
 		OR ` + escalationFlaggedPredicate() + `
 		OR (
@@ -240,6 +270,16 @@ FROM mentions
 WHERE workspace_id = $1
   AND ` + actionRequiredPredicate() + `
   AND ` + freshPredicate() + `
+UNION ALL
+SELECT 'replied' AS queue, COUNT(*)::int AS count
+FROM mentions
+WHERE workspace_id = $1
+  AND ` + repliedPredicate() + `
+UNION ALL
+SELECT 'won' AS queue, COUNT(*)::int AS count
+FROM mentions
+WHERE workspace_id = $1
+  AND ` + wonPredicate() + `
 UNION ALL
 SELECT 'all' AS queue, COUNT(*)::int AS count
 FROM mentions

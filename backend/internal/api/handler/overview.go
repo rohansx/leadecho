@@ -6,10 +6,13 @@ package handler
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"slices"
+	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/rs/zerolog"
 
 	"leadecho/internal/api/middleware"
@@ -24,6 +27,7 @@ const (
 	overviewReplies  = 5
 	overviewIdleKeys = 10
 	overviewThemes   = 5
+	overviewReady    = 3 // "Reply to these today"
 )
 
 type OverviewHandler struct {
@@ -49,7 +53,18 @@ type overviewMove struct {
 
 type overviewResponse struct {
 	GeneratedAt time.Time `json:"generated_at"`
-	Happened    struct {
+	// The product's name from the brand profile; "" when there is none.
+	ProductName string `json:"product_name"`
+	// The last 7 days, step by step (posts stored this week).
+	Funnel database.OverviewFunnel `json:"funnel"`
+	// The strongest leads with a draft reply ready, for "Reply to these today".
+	ReadyNow []database.OverviewLead `json:"ready_now"`
+	// Where the active keywords search, for the empty states.
+	Watching struct {
+		Subreddits []string `json:"subreddits"`
+		Platforms  []string `json:"platforms"`
+	} `json:"watching"`
+	Happened struct {
 		LeadsThisWeek int                    `json:"leads_this_week"`
 		LeadsLastWeek int                    `json:"leads_last_week"`
 		Waiting       int                    `json:"waiting"`      // unanswered leads this week
@@ -84,9 +99,10 @@ func (h *OverviewHandler) Get(w http.ResponseWriter, r *http.Request) {
 		minScore = database.LeadMinScore
 	}
 	h.leads(ctx, ws, now, minScore, &out)
+	h.today(ctx, ws, now, minScore, &out)
 	h.demandPlan(ctx, ws, now, &out)
 	h.moves(ctx, ws, now, &out)
-	h.locked(ctx, ws, &out)
+	h.keywords(ctx, ws, &out)
 	writeJSON(w, http.StatusOK, out)
 }
 
@@ -95,7 +111,7 @@ func (h *OverviewHandler) warn(err error, ws, what string) {
 }
 
 func (h *OverviewHandler) leads(ctx context.Context, ws string, now time.Time, minScore float64, out *overviewResponse) {
-	if l, err := h.q.ListOverviewLeads(ctx, ws, now.Add(-overviewWeek), minScore, overviewReplies); err != nil {
+	if l, err := h.q.ListOverviewLeads(ctx, ws, now.Add(-overviewWeek), minScore, overviewReplies, false); err != nil {
 		h.warn(err, ws, "leads")
 	} else {
 		out.ReplyNow = l
@@ -134,6 +150,26 @@ func (h *OverviewHandler) leads(ctx context.Context, ws string, now time.Time, m
 	}
 	out.Sources.IdleCount = len(idle)
 	out.Sources.Idle = idle[:min(len(idle), overviewIdleKeys)]
+}
+
+// today fills what the Today page leads with: the product's name, the
+// week's results and the leads with a reply ready.
+func (h *OverviewHandler) today(ctx context.Context, ws string, now time.Time, minScore float64, out *overviewResponse) {
+	if bp, err := h.q.GetBrandProfile(ctx, ws); err == nil {
+		out.ProductName = bp.Product
+	} else if !errors.Is(err, pgx.ErrNoRows) {
+		h.warn(err, ws, "brand profile")
+	}
+	if f, err := h.q.CountOverviewFunnel(ctx, ws, now.Add(-overviewWeek), minScore); err != nil {
+		h.warn(err, ws, "funnel")
+	} else {
+		out.Funnel = f
+	}
+	if l, err := h.q.ListOverviewLeads(ctx, ws, now.Add(-overviewWeek), minScore, overviewReady, true); err != nil {
+		h.warn(err, ws, "ready leads")
+	} else {
+		out.ReadyNow = l
+	}
 }
 
 func leadsIn(ys []database.SourceYield) int {
@@ -186,25 +222,37 @@ func (h *OverviewHandler) moves(ctx context.Context, ws string, now time.Time, o
 	}
 }
 
-func (h *OverviewHandler) locked(ctx context.Context, ws string, out *overviewResponse) {
-	locked := h.credits.LockedPlatforms(ctx, ws)
-	if len(locked) == 0 {
-		return
-	}
+// keywords fills where the active keywords search and which of those
+// platforms the plan can't search.
+func (h *OverviewHandler) keywords(ctx context.Context, ws string, out *overviewResponse) {
 	kws, err := h.q.ListActiveKeywords(ctx, ws)
 	if err != nil {
 		h.warn(err, ws, "keywords")
 		return
 	}
-	seen := map[string]bool{}
-	var platforms []string
+	var platforms, subs []string
 	for _, k := range kws {
-		for _, p := range k.Platforms {
-			if !seen[p] {
-				seen[p] = true
-				platforms = append(platforms, p)
-			}
+		platforms = append(platforms, k.Platforms...)
+		subs = append(subs, k.Subreddits...)
+	}
+	out.Watching.Platforms = uniqueStrings(platforms)
+	out.Watching.Subreddits = uniqueStrings(subs)
+	if locked := h.credits.LockedPlatforms(ctx, ws); len(locked) > 0 {
+		out.Happened.Locked = lockedIn(locked, out.Watching.Platforms)
+	}
+}
+
+// uniqueStrings drops blanks and repeats (case-insensitive), keeping the
+// first spelling in order.
+func uniqueStrings(in []string) []string {
+	seen := map[string]bool{}
+	var out []string
+	for _, s := range in {
+		k := strings.ToLower(strings.TrimSpace(s))
+		if k != "" && !seen[k] {
+			seen[k] = true
+			out = append(out, strings.TrimSpace(s))
 		}
 	}
-	out.Happened.Locked = lockedIn(locked, platforms)
+	return out
 }

@@ -12,9 +12,11 @@ import { DEMAND_KEY, shipTheme } from "@/lib/demand-api";
 import { movesForTheme, type Competitor } from "@/lib/competitors-api";
 import { askRole, askSource, coverageText, followUpEstimate, peopleLine, type CoverageTone, type DemandAsk, type DemandResponse, type DemandTheme } from "@/lib/demand";
 
+// Neutral but for the gap: no coverage state is "the next thing to do" (gold)
+// or done (green); the gap is what stands out.
 export const toneClass: Record<CoverageTone, string> = {
-  good: "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
-  warn: "border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300",
+  good: "border-border bg-transparent text-foreground-soft",
+  warn: "border-border bg-transparent text-foreground-soft",
   gap: "border-foreground/30 bg-foreground/5 text-foreground",
   muted: "border-border bg-transparent text-muted-foreground",
 };

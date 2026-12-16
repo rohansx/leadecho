@@ -665,7 +665,7 @@ function SettingsPage() {
       <div>
         <Text as="h2">Settings</Text>
         <Text as="p" className="text-muted-foreground mt-1">
-          Your account, plan, integrations and access for this workspace.
+          Your account, plan, connected tools and who can use this workspace.
         </Text>
       </div>
 

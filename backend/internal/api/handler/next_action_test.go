@@ -30,6 +30,9 @@ func TestNextActionMatchesTheQueueRule(t *testing.T) {
 		{mention(5.9, database.IntentTypeBuySignal), true, balanced, ""},
 		{mention(9.0, database.IntentTypeGeneral), true, balanced, ""},
 		{database.Mention{Status: database.MentionStatusNew}, true, balanced, ""},
+		// marked replied: done, even with the draft still there
+		{database.Mention{Status: database.MentionStatusReplied, RelevanceScore: pgtype.Float4{Float32: 9, Valid: true},
+			Intent: database.NullIntentType{IntentType: database.IntentTypeBuySignal, Valid: true}}, true, balanced, ""},
 		// the workspace's strictness moves the line
 		{mention(6.5, database.IntentTypeBuySignal), false, strict, ""},
 		{mention(5.5, database.IntentTypeBuySignal), false, loose, "needs_draft"},

@@ -140,7 +140,7 @@ export const isDemandTab = (v: unknown): v is DemandTab => DEMAND_TABS.some((t) 
 /** Coverage chips on the Themes tab. Unknown coverage counts as "gap", like coverageText. */
 export const COVERAGE_FILTERS = [
   { key: "all", label: "All" },
-  { key: "gap", label: "Not covered" },
+  { key: "gap", label: "Not covered yet" },
   { key: "partial", label: "Partly covered" },
   { key: "covered", label: "You already do this" },
   { key: "objection", label: "Objections" },

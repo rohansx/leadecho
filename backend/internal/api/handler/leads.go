@@ -151,6 +151,25 @@ func (h *LeadHandler) Get(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, leadToResponse(l))
 }
 
+// ByMention (GET /leads/by-mention/{mentionId}) returns the lead made from a
+// post, or null when the post is not in the pipeline yet.
+func (h *LeadHandler) ByMention(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	l, err := h.q.GetLeadByMention(ctx, database.GetLeadByMentionParams{
+		MentionID:   parseUUID(chi.URLParam(r, "mentionId")),
+		WorkspaceID: middleware.WorkspaceID(ctx),
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		writeJSON(w, http.StatusOK, nil)
+		return
+	}
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "failed to load lead")
+		return
+	}
+	writeJSON(w, http.StatusOK, leadToResponse(l))
+}
+
 func (h *LeadHandler) Create(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	workspaceID := middleware.WorkspaceID(ctx)

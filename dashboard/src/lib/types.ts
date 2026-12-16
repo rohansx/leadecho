@@ -214,6 +214,8 @@ export interface OverviewStats {
   total_leads: number;
   converted_leads: number;
   replies_posted: number;
+  /** Posts from the last 30 days you answered (the Replied queue's rule). */
+  replied_30d: number;
   active_keywords: number;
 }
 

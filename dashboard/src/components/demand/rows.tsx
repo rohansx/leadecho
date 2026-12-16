@@ -53,13 +53,13 @@ function ThemeHead({ theme, max }: { theme: DemandTheme; max: number }) {
         <span className="whitespace-nowrap tabular-nums">{shortPeople(theme)}</span>
       </span>
       <span className="flex shrink-0 sm:w-44">
-        <span className={cn(pillClass, shipped ? toneClass.good : toneClass[cov.tone])}>
+        <span className={cn(pillClass, shipped ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300" : toneClass[cov.tone])}>
           {shipped ? `Shipped ${theme.shipped_at ? daysAgo(theme.shipped_at) : ""}`.trim() : cov.label}
         </span>
       </span>
       <span className="flex shrink-0 sm:w-14">
         {!shipped && theme.new_this_week > 0 && (
-          <span className={cn(pillClass, "border-sky-500/40 bg-sky-500/10 text-sky-700 dark:text-sky-300")}>{theme.new_this_week} new</span>
+          <span className="whitespace-nowrap text-xs text-muted-foreground tabular-nums">{theme.new_this_week} new</span>
         )}
       </span>
     </>

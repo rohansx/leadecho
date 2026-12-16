@@ -1,10 +1,11 @@
-// Person360: who wrote this lead, what they need, and how to reach them.
+// "About them": who wrote this lead, what they need, and how to reach them.
 import { useQuery } from "@tanstack/react-query";
 import { ExternalLink, Link2, MapPin, Building2, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { getMentionPerson360 } from "@/lib/api";
 import { QUERY_KEYS } from "@/lib/constants";
-import { confidenceBand, icpFitBand, platformTone } from "@/lib/tones";
+import { confidenceBand, TONE_NEUTRAL } from "@/lib/tones";
+import { fitLabel, platformName } from "@/lib/labels";
 import { initialOf, pct } from "@/lib/person360";
 import { cn } from "@/lib/utils";
 import type { Person360Person, PersonIdentity } from "@/lib/types";
@@ -17,18 +18,17 @@ const RAW_HANDLE = ["website", "booking", "email"];
 
 function Header({ person, platform, handle }: { person: Person360Person; platform: string; handle?: string }) {
   const name = person.display_name || handle || "Unknown";
-  const fit = person.icp_fit_score != null ? icpFitBand(person.icp_fit_score) : null;
   const conf = confidenceBand(person.confidence);
   return (
     <div className="glass-card rounded-xl p-4 min-w-0">
       <div className="flex flex-wrap items-start gap-3">
-        <div className={cn("flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-lg font-semibold", platformTone(platform))} aria-hidden>
+        <div className={cn("flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-lg font-semibold", TONE_NEUTRAL)} aria-hidden>
           {initialOf(name)}
         </div>
         <div className="min-w-0 flex-1 basis-40">
           <h4 className="text-base font-semibold leading-tight break-words">{name}</h4>
           <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-            <span className={cn("rounded-full px-1.5 py-px text-[10px] font-medium capitalize", platformTone(platform))}>{platform}</span>
+            <span className="font-medium text-foreground-soft">{platformName(platform)}</span>
             {handle && handle !== name && <span className="break-all">@{handle}</span>}
             {person.company && (
               <span className="inline-flex items-center gap-1">
@@ -46,9 +46,9 @@ function Header({ person, platform, handle }: { person: Person360Person; platfor
         </div>
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-2">
-        {fit && (
-          <span className={cn("rounded-full px-2.5 py-1 text-xs font-medium tabular-nums", fit.tone)}>
-            ICP fit {pct(person.icp_fit_score)}% · {fit.label}
+        {person.icp_fit_score != null && (
+          <span className="text-sm font-medium text-foreground" title="Does this person look like someone who buys what you sell?">
+            {fitLabel(person.icp_fit_score)}
           </span>
         )}
         <span className={cn("inline-flex items-center gap-2 rounded-full px-2.5 py-1 text-xs font-medium tabular-nums", conf.tone)} title="How sure we are these profiles are one person">
@@ -78,7 +78,7 @@ function LinkedIdentities({ identities }: { identities: PersonIdentity[] }) {
             const conf = confidenceBand(id.confidence);
             return (
               <li key={id.id} className="flex min-w-0 items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm">
-                <span className={cn("shrink-0 rounded-full px-1.5 py-px text-[10px] font-medium capitalize", platformTone(id.platform))}>{id.platform}</span>
+                <span className="shrink-0 text-xs font-medium text-foreground-soft">{platformName(id.platform)}</span>
                 <span className="min-w-0 flex-1 truncate text-foreground-soft">{RAW_HANDLE.includes(id.platform) ? id.handle : `@${id.handle}`}</span>
                 <span className={cn("shrink-0 rounded-full px-1.5 py-px text-[10px] tabular-nums", conf.tone)}>{pct(id.confidence)}%</span>
                 {href && (
@@ -111,7 +111,7 @@ export function Person360Tab({ mentionId, platform }: { mentionId: string; platf
   });
 
   if (isLoading) {
-    return <div className="text-sm text-muted-foreground py-8 text-center">Loading Person360…</div>;
+    return <div className="text-sm text-muted-foreground py-8 text-center">Loading…</div>;
   }
 
   if (!data?.enriched || !data.person) {
