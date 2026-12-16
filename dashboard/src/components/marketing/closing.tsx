@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { Relay } from "@lucasmarkes/hairline/react";
 import { cn } from "@/lib/utils";
 import { Logo } from "./logo";
-import { GITHUB_URL } from "@/lib/constants";
+import { BOOK_CALL_URL, CONTACT_EMAIL, GITHUB_URL } from "@/lib/constants";
 import { btnPrimary, btnSecondary, container } from "./buttons";
 import { Reveal } from "./fx";
 
@@ -55,7 +55,10 @@ const columns = [
     title: "Company",
     links: [
       { label: "GitHub", href: GITHUB_URL, external: true },
-      { label: "Contact", href: "mailto:hello@leadecho.app" },
+      { label: "Book a call", href: BOOK_CALL_URL, external: true },
+      { label: "Contact", href: `mailto:${CONTACT_EMAIL}` },
+      { label: "X", href: "https://x.com/rohansxd", external: true },
+      { label: "LinkedIn", href: "https://www.linkedin.com/in/rohansx", external: true },
     ],
   },
 ];

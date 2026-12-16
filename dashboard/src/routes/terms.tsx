@@ -120,7 +120,7 @@ function TermsPage() {
         <Section title="Contact">
           <p>
             Questions about these terms:{" "}
-            <a href="mailto:hello@leadecho.app" className="text-primary underline">hello@leadecho.app</a>
+            <a href="mailto:hello@rohan.sh" className="text-primary underline">hello@rohan.sh</a>
           </p>
         </Section>
       </main>

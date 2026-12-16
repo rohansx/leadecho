@@ -107,3 +107,5 @@ export const QUERY_KEYS = {
 } as const;
 
 export const GITHUB_URL = "https://github.com/rohansx/leadecho";
+export const BOOK_CALL_URL = "https://cal.com/rohansx";
+export const CONTACT_EMAIL = "hello@rohan.sh";
