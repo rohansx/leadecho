@@ -48,7 +48,7 @@ export function LaunchVideo() {
               <video
                 className="absolute inset-0 size-full"
                 src="/launch.mp4"
-                poster="/launch-poster.jpg"
+                poster="/launch-poster.jpg?v=2"
                 controls
                 autoPlay
                 playsInline
@@ -72,7 +72,7 @@ export function LaunchVideo() {
                 aria-label="Play the LeadEcho launch video"
                 className="group absolute inset-0 size-full cursor-pointer"
               >
-                <img src="/launch-poster.jpg" alt="" width={1920} height={1080} loading="lazy" className="size-full object-cover" />
+                <img src="/launch-poster.jpg?v=2" alt="" width={1920} height={1080} loading="lazy" className="size-full object-cover" />
                 <span className="absolute inset-0 bg-black/20 transition-colors group-hover:bg-black/10" aria-hidden="true" />
                 <span
                   className="absolute top-1/2 left-1/2 flex size-20 -translate-1/2 items-center justify-center rounded-full border border-white/30 bg-white/15 backdrop-blur-md transition-transform group-hover:scale-105 group-focus-visible:outline-2 group-focus-visible:outline-offset-4 group-focus-visible:outline-white"

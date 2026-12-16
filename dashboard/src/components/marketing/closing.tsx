@@ -1,3 +1,4 @@
+import { Github } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { Relay } from "@lucasmarkes/hairline/react";
 import { cn } from "@/lib/utils";
@@ -21,8 +22,9 @@ export function FinalCta() {
             <Link to="/register" className={btnPrimary}>
               Try Pro free for 7 days
             </Link>
-            <a href={GITHUB_URL} target="_blank" rel="noreferrer" className={btnSecondary}>
-              Self-host from GitHub
+            <a href={GITHUB_URL} target="_blank" rel="noreferrer" aria-label="Self-host from GitHub" className={btnSecondary}>
+              <Github className="size-[18px]" aria-hidden="true" />
+              Self-host
             </a>
           </div>
         </Reveal>
