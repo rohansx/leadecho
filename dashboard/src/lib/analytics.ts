@@ -30,8 +30,17 @@ export function initAnalytics(): void {
   const key = KEY;
   void posthog().then((ph) => ph.init(key, {
     api_host: HOST,
+    // api_host may be our own /lx proxy (nginx.standalone.conf); links to the
+    // PostHog app (toolbar) still need the real UI host.
+    ui_host: "https://eu.posthog.com",
     person_profiles: "identified_only",
     capture_pageview: "history_change",
+    // Where people drop off and what confuses them: time on page, clicks that do
+    // nothing, heatmaps, and uncaught errors. Autocapture and rage clicks are on by default.
+    capture_pageleave: true,
+    capture_dead_clicks: true,
+    enable_heatmaps: true,
+    capture_exceptions: true,
     // Session replay is switched on in the PostHog project settings. Every input
     // is masked (passwords, API keys, invite and reset forms).
     session_recording: {
