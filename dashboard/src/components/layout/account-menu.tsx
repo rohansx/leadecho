@@ -49,7 +49,7 @@ export function AccountMenu({ onNavigate }: { onNavigate?: () => void }) {
   return (
     <div ref={ref} className="relative border-t border-border p-2.5">
       {open && (
-        <div id="account-menu" className="absolute inset-x-2.5 bottom-full mb-1 rounded-lg border border-border bg-card p-1 shadow-lg">
+        <div id="account-menu" className="absolute inset-x-2.5 bottom-full z-20 mb-1 rounded-lg border border-border bg-card p-1 shadow-lg">
           <Link to="/settings" search={{ tab: "account" }} onClick={go} className={itemClass}>
             <UserRound className="h-4 w-4" /> Account
           </Link>
