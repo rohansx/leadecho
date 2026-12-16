@@ -1,0 +1,50 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..700&family=Geist+Mono:wght@500&display=block" rel="stylesheet">
+<style>
+*{margin:0;box-sizing:border-box}
+html,body{width:1200px;height:630px;overflow:hidden}
+body{font-family:Inter,sans-serif;color:#18181b;background:#fafaf9;position:relative}
+.glow{position:absolute;border-radius:50%;filter:blur(90px)}
+.g1{width:560px;height:420px;left:-120px;top:-160px;background:#f6d77a;opacity:.55}
+.g2{width:520px;height:460px;right:-140px;top:120px;background:#bcd3f5;opacity:.6}
+.g3{width:380px;height:300px;left:420px;bottom:-220px;background:#f3c9a0;opacity:.35}
+.wrap{position:relative;display:grid;grid-template-columns:1.12fr .88fr;gap:44px;padding:64px 72px;height:100%;align-items:center}
+.logo{display:flex;align-items:center;gap:12px;font-weight:600;font-size:27px;letter-spacing:-.5px}
+.pill{display:inline-flex;align-items:center;gap:9px;margin-top:38px;padding:7px 15px;border:1px solid #e4e4e7;border-radius:99px;background:rgba(255,255,255,.7);font-size:17px;color:#52525b}
+.dot{width:9px;height:9px;border-radius:50%;background:#18181b}
+h1{margin-top:22px;font-size:62px;line-height:1.03;font-weight:550;letter-spacing:-.035em}
+.sub{margin-top:22px;font-size:22px;line-height:1.45;color:#52525b;max-width:560px}
+.url{margin-top:30px;font-family:'Geist Mono',monospace;font-size:19px;color:#a16207}
+.card{background:rgba(255,255,255,.88);border:1px solid #e4e4e7;border-radius:18px;padding:22px 24px;box-shadow:0 24px 60px -24px rgba(24,24,27,.25)}
+.card+.card{margin-top:16px}
+.meta{display:flex;justify-content:space-between;font-size:15px;color:#71717a}
+.meta b{color:#18181b;font-weight:600}
+.post{margin-top:10px;font-size:18px;line-height:1.45;color:#27272a}
+mark{background:#fdeeb5;color:#18181b;padding:0 3px;border-radius:4px}
+.row{display:flex;align-items:center;gap:10px;margin-top:16px}
+.score{font-size:30px;font-weight:650;color:#a16207;letter-spacing:-.02em}
+.score small{font-size:14px;color:#71717a;font-weight:500;margin-left:4px}
+.tag{font-family:'Geist Mono',monospace;font-size:13px;padding:4px 9px;border-radius:7px;background:#fef3c7;color:#92400e}
+.draft{font-size:16px;color:#52525b;line-height:1.45}
+.draft b{display:block;color:#18181b;font-size:14px;font-family:'Geist Mono',monospace;font-weight:500;margin-bottom:6px;color:#16a34a}
+</style></head><body>
+<div class="glow g1"></div><div class="glow g2"></div><div class="glow g3"></div>
+<div class="wrap">
+ <div>
+  <div class="logo"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#e0a800" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="3.6" fill="#e0a800" stroke="none"/><path d="M4.12 13.39A8 8 0 1 1 10.61 19.88"/><circle cx="4.9" cy="19.1" r="1.7" fill="#e0a800" stroke="none"/></svg>LeadEcho</div>
+  <div class="pill"><span class="dot"></span>Reddit, HN, X, LinkedIn · open source</div>
+  <h1>Find the people already asking for what you sell.</h1>
+  <p class="sub">Buying-intent posts, scored and explained, with a reply drafted for you to approve.</p>
+  <div class="url">leadecho.app</div>
+ </div>
+ <div>
+  <div class="card">
+   <div class="meta"><span><b>r/SaaS</b> · u/indie_ops</span><span>12m ago</span></div>
+   <p class="post">Any tool that <mark>monitors Reddit for people asking about my category</mark>? Happy to pay, budget <mark>$50–100/mo</mark>.</p>
+   <div class="row"><span class="score">9.2<small>intent</small></span><span class="tag">buy signal</span><span class="tag">budget</span></div>
+  </div>
+  <div class="card"><p class="draft"><b>✓ Reply drafted</b>We built LeadEcho for exactly this. It watches Reddit and HN for your keywords and…</p></div>
+ </div>
+</div>
+</body></html>
