@@ -69,3 +69,9 @@ export function resetAnalytics(): void {
   if (!KEY) return;
   void posthog().then((ph) => ph.reset());
 }
+
+// A named product event, e.g. how far visitors watch the launch video.
+export function track(event: string, props?: Record<string, string | number>): void {
+  if (!KEY) return;
+  void posthog().then((ph) => ph.capture(event, props));
+}

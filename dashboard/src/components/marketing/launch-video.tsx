@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { motion, useReducedMotion, useScroll, useTransform } from "motion/react";
 import { cn } from "@/lib/utils";
+import { track } from "@/lib/analytics";
 import { BOOK_CALL_URL } from "@/lib/constants";
 import { btnSecondary, container } from "./buttons";
 
@@ -13,6 +14,7 @@ export function LaunchVideo() {
   const [playing, setPlaying] = useState(false);
   const reduce = useReducedMotion();
   const ref = useRef<HTMLDivElement>(null);
+  const watched = useRef(0); // furthest quarter reported: 25, 50, 75, 100
 
   // 0 as the window enters from the bottom, 1 once it is centred.
   const { scrollYProgress: arrive } = useScroll({ target: ref, offset: ["start end", "center center"] });
@@ -43,11 +45,30 @@ export function LaunchVideo() {
           </div>
           <div className="relative aspect-video bg-[#0b0b0c]">
             {playing ? (
-              <video className="absolute inset-0 size-full" src="/launch.mp4" poster="/launch-poster.jpg" controls autoPlay playsInline aria-label="LeadEcho launch video" />
+              <video
+                className="absolute inset-0 size-full"
+                src="/launch.mp4"
+                poster="/launch-poster.jpg"
+                controls
+                autoPlay
+                playsInline
+                aria-label="LeadEcho launch video"
+                onTimeUpdate={(e) => {
+                  const v = e.currentTarget;
+                  const quarter = Math.floor((v.currentTime / v.duration) * 4) * 25;
+                  if (quarter > watched.current) {
+                    watched.current = quarter;
+                    track("launch_video_progress", { percent: quarter });
+                  }
+                }}
+              />
             ) : (
               <button
                 type="button"
-                onClick={() => setPlaying(true)}
+                onClick={() => {
+                  setPlaying(true);
+                  track("launch_video_played");
+                }}
                 aria-label="Play the LeadEcho launch video"
                 className="group absolute inset-0 size-full cursor-pointer"
               >
