@@ -37,6 +37,8 @@ type Provider struct {
 	apiURL string // overridable in tests
 	// authOpts adds provider-specific params to the consent redirect (optional).
 	authOpts func(r *http.Request) []oauth2.AuthCodeOption
+	// authURL may rewrite the consent redirect (optional).
+	authURL func(r *http.Request, u string) string
 	// prepare runs before Login/Callback (optional), e.g. OIDC discovery.
 	prepare func(ctx context.Context) error
 	// endSession is the issuer's RP-initiated logout endpoint (OIDC only).
@@ -157,7 +159,11 @@ func (h *OAuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 	if h.p.authOpts != nil {
 		opts = h.p.authOpts(r)
 	}
-	http.Redirect(w, r, h.p.oauth.AuthCodeURL(state, opts...), http.StatusFound)
+	u := h.p.oauth.AuthCodeURL(state, opts...)
+	if h.p.authURL != nil {
+		u = h.p.authURL(r, u)
+	}
+	http.Redirect(w, r, u, http.StatusFound)
 }
 
 // ready runs the provider's prepare step; on failure it sends the user back to /login.

@@ -5,15 +5,21 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strings"
 	"testing"
 )
 
 func oidcServer(t *testing.T, prompts string) *httptest.Server {
+	// A Keycloak realm (the one that lists prompt "create") or a Logto-style issuer.
+	authPath := "/auth"
+	if strings.Contains(prompts, "create") {
+		authPath = "/realms/x/protocol/openid-connect/auth"
+	}
 	var srv *httptest.Server
 	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/realms/x/.well-known/openid-configuration":
-			w.Write([]byte(`{"issuer":"` + srv.URL + `/realms/x","authorization_endpoint":"` + srv.URL + `/auth","token_endpoint":"` + srv.URL + `/token","userinfo_endpoint":"` + srv.URL + `/me","end_session_endpoint":"` + srv.URL + `/logout","prompt_values_supported":` + prompts + `}`))
+			w.Write([]byte(`{"issuer":"` + srv.URL + `/realms/x","authorization_endpoint":"` + srv.URL + authPath + `","token_endpoint":"` + srv.URL + `/token","userinfo_endpoint":"` + srv.URL + `/me","end_session_endpoint":"` + srv.URL + `/logout","prompt_values_supported":` + prompts + `}`))
 		case "/me":
 			w.Write([]byte(`{"sub":"u1","email":"a@b.co","email_verified":true,"preferred_username":"ann"}`))
 		default:
@@ -24,7 +30,7 @@ func oidcServer(t *testing.T, prompts string) *httptest.Server {
 	return srv
 }
 
-func authQuery(t *testing.T, p *Provider, target string) url.Values {
+func authRedirect(t *testing.T, p *Provider, target string) *url.URL {
 	t.Helper()
 	rec := httptest.NewRecorder()
 	NewOAuthHandler(p, &EmailHandler{}).Login(rec, httptest.NewRequest(http.MethodGet, target, nil))
@@ -32,7 +38,31 @@ func authQuery(t *testing.T, p *Provider, target string) url.Values {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return u.Query()
+	return u
+}
+
+func authQuery(t *testing.T, p *Provider, target string) url.Values {
+	t.Helper()
+	return authRedirect(t, p, target).Query()
+}
+
+// Google rejects prompt=create with "Error 400: invalid_request", and Keycloak
+// forwards the client's prompt to it, so sign-up must never send one.
+func TestKeycloakSignUpSendsNoPrompt(t *testing.T) {
+	srv := oidcServer(t, `["create"]`)
+	p := NewOIDCProvider(srv.URL+"/realms/x", "app", "secret", "https://x/cb", []string{"google"})
+
+	u := authRedirect(t, p, "/auth/oidc?screen=register")
+	if u.Path != "/realms/x/protocol/openid-connect/registrations" || u.Query().Get("prompt") != "" || u.Query().Get("client_id") != "app" {
+		t.Fatalf("sign-up redirect: %v", u)
+	}
+	u = authRedirect(t, p, "/auth/oidc?idp=google&screen=register")
+	if u.Path != "/realms/x/protocol/openid-connect/auth" || u.Query().Get("prompt") != "" || u.Query().Get("kc_idp_hint") != "google" {
+		t.Fatalf("google sign-up redirect: %v", u)
+	}
+	if u = authRedirect(t, p, "/auth/oidc"); u.Path != "/realms/x/protocol/openid-connect/auth" {
+		t.Fatalf("sign-in redirect: %v", u)
+	}
 }
 
 func TestOIDCProvider(t *testing.T) {
@@ -40,7 +70,7 @@ func TestOIDCProvider(t *testing.T) {
 	p := NewOIDCProvider(srv.URL+"/realms/x/", "app", "secret", "https://x/cb", nil)
 
 	q := authQuery(t, p, "/auth/oidc?screen=register")
-	if q.Get("prompt") != "create" || q.Get("client_id") != "app" {
+	if q.Get("prompt") != "" || q.Get("client_id") != "app" {
 		t.Fatalf("register redirect: %v", q)
 	}
 	if p.oauth.Endpoint.TokenURL != srv.URL+"/token" {
@@ -101,8 +131,5 @@ func TestOIDCProviderIdPHint(t *testing.T) {
 				t.Fatalf("prompt injected: %v", q)
 			}
 		})
-	}
-	if q := authQuery(t, allowed, "/auth/oidc?idp=github&screen=register"); q.Get("prompt") != "create" {
-		t.Fatalf("register lost with idp: %v", q)
 	}
 }
