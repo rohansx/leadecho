@@ -4,6 +4,7 @@ import { useReducedMotion } from "motion/react";
 import { Dish } from "@lucasmarkes/hairline/react";
 import { GITHUB_URL } from "@/lib/constants";
 import { cn } from "@/lib/utils";
+import { LaunchVideo } from "./launch-video";
 import { btnPrimary, btnSecondary, container } from "./buttons";
 import {
   RedditIcon,
@@ -80,33 +81,6 @@ function LiveFeed() {
   );
 }
 
-/** The product video in a hairline browser frame. Sized by width/height so nothing shifts while it loads. */
-function HeroVideo() {
-  const reduce = useReducedMotion();
-  return (
-    <div className={cn(container, "pb-16")}>
-      <div className="mkt-glass overflow-hidden rounded-[22px] border border-border p-1.5">
-        <video
-          className="block h-auto w-full rounded-[16px] bg-[#0b0b0c]"
-          width={1600}
-          height={1000}
-          autoPlay={!reduce}
-          controls={!!reduce}
-          muted
-          loop
-          playsInline
-          preload="metadata"
-          poster="/hero-demo-poster.jpg"
-          aria-label="Animated walkthrough of LeadEcho with sample data: posts are filtered, a buyer is scored and researched, and a drafted reply is approved"
-        >
-          <source src="/hero-demo.webm" type="video/webm" />
-          <source src="/hero-demo.mp4" type="video/mp4" />
-        </video>
-      </div>
-    </div>
-  );
-}
-
 function ProofStrip() {
   return (
     <div className="mkt-veil border-y border-border">
@@ -173,7 +147,7 @@ export function Hero() {
           </div>
         </div>
       </div>
-      <HeroVideo />
+      <LaunchVideo />
       <ProofStrip />
     </section>
   );
