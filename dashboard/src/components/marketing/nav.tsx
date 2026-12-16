@@ -50,8 +50,15 @@ export function MarketingNav() {
             </a>
           </nav>
           <div className="ml-auto flex items-center gap-1">
-            <a href={GITHUB_URL} target="_blank" rel="noreferrer" aria-label="LeadEcho on GitHub" title="GitHub" className={icon}>
+            <a
+              href={GITHUB_URL}
+              target="_blank"
+              rel="noreferrer"
+              aria-label="LeadEcho is open source: view it on GitHub"
+              className="flex h-9 items-center gap-2 rounded-full border border-border px-2.5 text-[14px] text-foreground-soft transition-colors hover:bg-accent hover:text-foreground lg:px-3"
+            >
               <Github className="size-[18px]" />
+              <span className="hidden lg:inline">Open source</span>
             </a>
             <button
               onClick={toggleTheme}
