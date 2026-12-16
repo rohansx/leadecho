@@ -9,6 +9,7 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from "./routes/__root"
+import { Route as TermsRouteImport } from "./routes/terms"
 import { Route as SetPasswordRouteImport } from "./routes/set-password"
 import { Route as PrivacyRouteImport } from "./routes/privacy"
 import { Route as OnboardingRouteImport } from "./routes/onboarding"
@@ -37,6 +38,11 @@ import { Route as AuthRegisterRouteImport } from "./routes/_auth/register"
 import { Route as AuthLoginRouteImport } from "./routes/_auth/login"
 import { Route as AuthForgotPasswordRouteImport } from "./routes/_auth/forgot-password"
 
+const TermsRoute = TermsRouteImport.update({
+  id: "/terms",
+  path: "/terms",
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SetPasswordRoute = SetPasswordRouteImport.update({
   id: "/set-password",
   path: "/set-password",
@@ -177,6 +183,7 @@ export interface FileRoutesByFullPath {
   "/onboarding": typeof OnboardingRoute
   "/privacy": typeof PrivacyRoute
   "/set-password": typeof SetPasswordRoute
+  "/terms": typeof TermsRoute
   "/forgot-password": typeof AuthForgotPasswordRoute
   "/login": typeof AuthLoginRoute
   "/register": typeof AuthRegisterRoute
@@ -204,6 +211,7 @@ export interface FileRoutesByTo {
   "/onboarding": typeof OnboardingRoute
   "/privacy": typeof PrivacyRoute
   "/set-password": typeof SetPasswordRoute
+  "/terms": typeof TermsRoute
   "/forgot-password": typeof AuthForgotPasswordRoute
   "/login": typeof AuthLoginRoute
   "/register": typeof AuthRegisterRoute
@@ -234,6 +242,7 @@ export interface FileRoutesById {
   "/onboarding": typeof OnboardingRoute
   "/privacy": typeof PrivacyRoute
   "/set-password": typeof SetPasswordRoute
+  "/terms": typeof TermsRoute
   "/_auth/forgot-password": typeof AuthForgotPasswordRoute
   "/_auth/login": typeof AuthLoginRoute
   "/_auth/register": typeof AuthRegisterRoute
@@ -263,6 +272,7 @@ export interface FileRouteTypes {
     | "/onboarding"
     | "/privacy"
     | "/set-password"
+    | "/terms"
     | "/forgot-password"
     | "/login"
     | "/register"
@@ -290,6 +300,7 @@ export interface FileRouteTypes {
     | "/onboarding"
     | "/privacy"
     | "/set-password"
+    | "/terms"
     | "/forgot-password"
     | "/login"
     | "/register"
@@ -319,6 +330,7 @@ export interface FileRouteTypes {
     | "/onboarding"
     | "/privacy"
     | "/set-password"
+    | "/terms"
     | "/_auth/forgot-password"
     | "/_auth/login"
     | "/_auth/register"
@@ -349,10 +361,18 @@ export interface RootRouteChildren {
   OnboardingRoute: typeof OnboardingRoute
   PrivacyRoute: typeof PrivacyRoute
   SetPasswordRoute: typeof SetPasswordRoute
+  TermsRoute: typeof TermsRoute
 }
 
 declare module "@tanstack/react-router" {
   interface FileRoutesByPath {
+    "/terms": {
+      id: "/terms"
+      path: "/terms"
+      fullPath: "/terms"
+      preLoaderRoute: typeof TermsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     "/set-password": {
       id: "/set-password"
       path: "/set-password"
@@ -611,6 +631,7 @@ const rootRouteChildren: RootRouteChildren = {
   OnboardingRoute: OnboardingRoute,
   PrivacyRoute: PrivacyRoute,
   SetPasswordRoute: SetPasswordRoute,
+  TermsRoute: TermsRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
