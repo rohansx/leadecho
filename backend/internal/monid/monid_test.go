@@ -179,14 +179,13 @@ func TestPauseOnlyWhenQuotaGone(t *testing.T) {
 	}
 }
 
-func TestRedditRoute(t *testing.T) {
-	b := redditIn(map[string]any{"query": `"granola"`, "sort": "relevance", "timeframe": "week"})
-	if b["postedWithin"] != "this-week" || b["sort"] != "relevance" || b["limit"] != 25 {
-		t.Fatalf("reddit body %v", b)
+func TestRedditSearchStaysOnTreg(t *testing.T) {
+	if New("k", "http://127.0.0.1:1", zerolog.Nop()).Handles("anyapi.reddit.search") {
+		t.Fatal("Reddit search must not be served by Monid")
 	}
-	if redditOut(map[string]any{"query": "x", "posts": []any{}}, nil) != nil {
-		t.Fatal("no posts must be a miss")
-	}
+}
+
+func TestDailyCap(t *testing.T) {
 	c := New("k", "http://127.0.0.1:1", zerolog.Nop())
 	for i := 0; i < 150; i++ {
 		if !c.take("/free/reddit/search", 150) {

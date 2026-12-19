@@ -93,9 +93,9 @@ var routes = map[string]route{
 	"treg.people.enrich":     {"/free/linkedin/enrich", linkedInIn, profileOut, 20 * time.Second, 0},
 	"treg.people.email.find": {"/free/people/enrich", emailIn, emailOut, 25 * time.Second, 0},
 	"treg.people.search":     {"/free/people/search-by-description", searchIn, searchOut, 60 * time.Second, 0},
-	// Reddit saves ~$0.0004 a search, people lookups $0.001-0.007: keep half
-	// the shared 300 for them.
-	"anyapi.reddit.search": {"/free/reddit/search", redditIn, redditOut, 20 * time.Second, 150},
+	// Reddit search stays on treg: Monid's free search matched keywords loosely
+	// ("calendly too expensive" returned posts about expensive holidays), and
+	// two new workspaces got 258 posts and no lead from it (2026-12-19).
 }
 
 func (c *Client) Handles(tool string) bool {
@@ -311,31 +311,7 @@ func searchIn(b map[string]any) map[string]any {
 	return nil
 }
 
-// redditIn maps anyapi's {query, sort, timeframe} to Monid's search.
-func redditIn(b map[string]any) map[string]any {
-	q := str(b, "query")
-	if q == "" {
-		return nil
-	}
-	within := map[string]string{"hour": "yesterday", "day": "yesterday", "week": "this-week", "month": "this-month", "year": "this-year", "all": "all-time"}[str(b, "timeframe")]
-	sort := str(b, "sort")
-	if sort != "relevance" && sort != "new" && sort != "top" && sort != "comments" {
-		sort = "relevance"
-	}
-	return map[string]any{"query": q, "sort": sort, "postedWithin": firstNonEmpty(within, "this-week"), "limit": 25}
-}
-
 // ---- Monid output -> treg output ---------------------------------------------
-
-// redditOut passes Monid's posts through: the monitor's generic row parser
-// reads id, url, title, subreddit, author.handle, text, likes, comments, postedAt.
-func redditOut(o any, _ map[string]any) map[string]any {
-	m, _ := o.(map[string]any)
-	if posts, ok := m["posts"].([]any); ok && len(posts) > 0 {
-		return map[string]any{"posts": posts}
-	}
-	return nil
-}
 
 func profileOut(o any, in map[string]any) map[string]any {
 	m, _ := o.(map[string]any)
