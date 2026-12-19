@@ -80,6 +80,7 @@ type fakeSearch struct {
 	inFlight, maxInFlight atomic.Int32
 	block                 bool
 	counts                map[string]int // keyword -> posts per platform
+	failOn                string         // this platform's search errors, as Reddit's does from a blocked address
 }
 
 func (f *fakeSearch) Search(ctx context.Context, platform, term string, since time.Time) ([]monitor.Post, error) {
@@ -96,6 +97,9 @@ func (f *fakeSearch) Search(ctx context.Context, platform, term string, since ti
 		return nil, ctx.Err()
 	}
 	time.Sleep(2 * time.Millisecond)
+	if platform == f.failOn {
+		return nil, errors.New("non-200 response (status 403)")
+	}
 	var posts []monitor.Post
 	for i := 0; i < f.counts[term]; i++ {
 		posts = append(posts, monitor.Post{
@@ -163,6 +167,21 @@ func TestBuilderRunWithLLMDraft(t *testing.T) {
 	}
 	if last := rec.events[len(rec.events)-1]; last.Type != "done" {
 		t.Fatalf("last event %s", last.Type)
+	}
+}
+
+// A keyword that found nothing on Hacker News is not unproductive when its
+// Reddit search failed: Reddit was never asked.
+func TestBuilderKeepsKeywordWhoseSearchFailed(t *testing.T) {
+	b := &Builder{
+		Gen:    fakeGen{draft: &ai.ListenerDraft{Name: "Buyers", Keywords: []string{"best crm", "crm recommendation"}}},
+		Search: &fakeSearch{counts: map[string]int{"best crm": 5, "crm recommendation": 0}, failOn: "reddit"},
+	}
+	rec := &recorder{}
+	b.Run(context.Background(), "ws", testBrand, []Goal{GoalFindBuyers}, []string{"reddit", "hackernews"}, rec.emit)
+	p := rec.of("listener_proposal")[0].Data.(Proposal)
+	if len(p.Keywords) != 2 {
+		t.Fatalf("a keyword whose Reddit search failed must be kept: %v", p.Keywords)
 	}
 }
 
