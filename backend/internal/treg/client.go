@@ -92,26 +92,6 @@ type Client struct {
 	meter       Meter        // nil: calls are not metered
 	cache       Cache        // nil: no response cache
 	cacheTTL    time.Duration
-	free        FreeFirst // nil: every call goes to treg
-}
-
-// FreeServedBy is Response.ServedBy for an answer from the free source.
-const FreeServedBy = "monid"
-
-// FreeFirst answers some tools from a free source before treg is asked.
-// resp == nil means no answer (unsupported, miss, rate limited): treg runs.
-// tool and status name the free call for the ledger; tool == "" means none was made.
-type FreeFirst interface {
-	Handles(tool string) bool
-	Try(ctx context.Context, req Request) (resp *Response, tool, status string)
-}
-
-// SetFreeFirst tries f before treg on every call. A free answer costs no
-// credit (CostMicro 0 is refunded) and is cached like a treg answer.
-func (c *Client) SetFreeFirst(f FreeFirst) {
-	if c != nil {
-		c.free = f
-	}
 }
 
 // New returns nil when no token is configured; a nil *Client is valid and
@@ -249,11 +229,7 @@ func (c *Client) Call(ctx context.Context, req Request) (*Response, error) {
 	}
 	resp, err := c.meteredCall(ctx, req)
 	if err == nil && key != "" && resp != nil && resp.Status >= 200 && resp.Status < 300 {
-		ttl := c.ttlFor(req.Tool)
-		if resp.ServedBy == FreeServedBy {
-			ttl = c.cacheTTL // a free answer may be thinner: don't keep it from treg for a month
-		}
-		c.cache.Set(ctx, key, resp.Body, ttl)
+		c.cache.Set(ctx, key, resp.Body, c.ttlFor(req.Tool))
 	}
 	return resp, err
 }
@@ -287,44 +263,22 @@ func (c *Client) paused() bool { return time.Now().UnixNano() < c.pausedUntil.Lo
 
 func (c *Client) meteredCall(ctx context.Context, req Request) (*Response, error) {
 	if c == nil || c.meter == nil {
-		return c.dispatch(ctx, req)
+		return c.call(ctx, req)
 	}
-	// Before the meter: no credit taken and refunded per refused call. With a
-	// free source the call goes on: it may be answered without treg (call()
-	// still refuses a paused or capped treg after a free miss).
-	free := c.free != nil && c.free.Handles(req.Tool)
-	if !free && c.isCapped(req.WorkspaceID, req.Tool) {
+	if c.isCapped(req.WorkspaceID, req.Tool) { // before the meter: no credit taken and refunded per refused call
 		return nil, ErrCustomerDailyCap
 	}
-	if !free && c.paused() { // likewise: an empty account balance pauses every call
+	if c.paused() { // likewise: an empty account balance pauses every call
 		return nil, ErrPaused
 	}
 	if err := c.meter.Spend(ctx, req.WorkspaceID, 1, "search"); err != nil {
 		return nil, err
 	}
-	resp, err := c.dispatch(ctx, req)
+	resp, err := c.call(ctx, req)
 	if err != nil || resp == nil || resp.CostMicro == 0 {
 		c.meter.Refund(ctx, req.WorkspaceID, 1, "search")
 	}
 	return resp, err
-}
-
-// dispatch asks the free source first, then treg.
-func (c *Client) dispatch(ctx context.Context, req Request) (*Response, error) {
-	if c != nil && c.free != nil && c.free.Handles(req.Tool) && validTag(req.WorkspaceID) {
-		resp, tool, status := c.free.Try(ctx, req)
-		if tool != "" {
-			out := resp
-			if out == nil {
-				out = &Response{}
-			}
-			c.record(ctx, Request{WorkspaceID: req.WorkspaceID, Tool: tool}, out, freeStatus(status))
-		}
-		if resp != nil {
-			return resp, nil
-		}
-	}
-	return c.call(ctx, req)
 }
 
 func (c *Client) call(ctx context.Context, req Request) (*Response, error) {
@@ -474,23 +428,13 @@ func (c *Client) alert(err error) {
 		Msg("treg: account-level refusal — top up or raise the cap; fetchers fall back meanwhile")
 }
 
-// freeStatus carries a free source's status into record.
-type freeStatus string
-
-func (f freeStatus) Error() string { return string(f) }
-
 func (c *Client) record(ctx context.Context, req Request, out *Response, callErr error) {
 	if c.ledger == nil {
 		return
 	}
 	status := "ok"
 	var apiErr *APIError
-	var free freeStatus
 	switch {
-	case errors.As(callErr, &free):
-		if free != "" {
-			status = string(free)
-		}
 	case errors.Is(callErr, ErrInsufficientBalance):
 		status = "insufficient_balance"
 	case errors.Is(callErr, ErrPlatformDailyCap):
