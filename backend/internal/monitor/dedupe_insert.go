@@ -58,6 +58,7 @@ func (m *Monitor) dropBeforeInsert(ctx context.Context, p database.CreateMention
 // or linkedin (company signals carry a company or contact name).
 var namedAuthorPlatforms = map[string]bool{
 	"reddit": true, "hackernews": true, "devto": true, "bluesky": true, "twitter": true, "lobsters": true,
+	"github": true, "stackexchange": true,
 }
 
 // leadAuthorRepost reports whether the author already has a lead from this

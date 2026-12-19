@@ -90,6 +90,8 @@ const PLATFORM_NAMES: Record<string, string> = {
   devto: "Dev.to",
   indiehackers: "Indie Hackers",
   bluesky: "Bluesky",
+  github: "GitHub",
+  stackexchange: "Stack Overflow",
   lobsters: "Lobsters",
   exa: "Web",
 };

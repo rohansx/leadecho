@@ -47,6 +47,8 @@ const PLATFORM_HUE: Record<string, Hue> = {
   lobsters: "rose",
   indiehackers: "teal",
   bluesky: "cyan",
+  github: "neutral",
+  stackexchange: "red",
   googlenews: "lime",
 };
 

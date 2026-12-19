@@ -206,7 +206,7 @@ func withIdentity(sub enrich.Subject, p *identity.Profile) enrich.Subject {
 // risk of a stranger's record.
 func forumAuthor(platform string) bool {
 	switch strings.ToLower(platform) {
-	case "hackernews", "devto", "bluesky", "reddit", "indiehackers", "lobsters":
+	case "hackernews", "devto", "bluesky", "reddit", "indiehackers", "lobsters", "github", "stackexchange":
 		return true
 	}
 	return false

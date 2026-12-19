@@ -27,7 +27,8 @@ const PaidDefault = 24 * time.Hour
 // (Reddit: 6,814 and 603).
 const LowYieldDefault = 6 * time.Hour
 
-var lowYield = map[string]bool{"devto": true, "hackernews": true, "bluesky": true}
+// github and stackexchange: unproven sources, until they show a yield.
+var lowYield = map[string]bool{"devto": true, "hackernews": true, "bluesky": true, "github": true, "stackexchange": true}
 
 // defaultFor is the cadence a platform gets when none is set.
 func defaultFor(platform string) time.Duration {
@@ -62,6 +63,7 @@ var CostPerCall = map[string]float64{
 	"reddit":     0.0009, // treg anyapi.reddit.search (observed $0.0004-0.0012)
 	"hackernews": 0, "devto": 0, "bluesky": 0,
 	"lobsters": 0, "indiehackers": 0, "quora": 0, "exa": 0, "googlenews": 0,
+	"github": 0, "stackexchange": 0,
 }
 
 // Map is platform -> cadence label.

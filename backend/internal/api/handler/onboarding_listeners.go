@@ -30,6 +30,7 @@ const (
 var listenerPlatforms = map[string]bool{
 	"reddit": true, "hackernews": true, "twitter": true, "linkedin": true, "devto": true,
 	"lobsters": true, "indiehackers": true, "exa": true, "googlenews": true, "bluesky": true, // sources
+	"github": true, "stackexchange": true,
 }
 
 var defaultListenerPlatforms = []string{"reddit", "hackernews", "devto"}

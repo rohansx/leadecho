@@ -53,6 +53,8 @@ type Monitor struct {
 	// Google's feed terms limit it to personal, non-commercial use, so it must
 	// be a deliberate operator choice rather than a default in a shipped build.
 	googleNewsEnabled bool
+	// sources: optional keys for the github/stackexchange searches.
+	githubToken, stackExchangeKey string
 
 	// onboarding: public search endpoints (nil = production defaults; tests override).
 	public *PublicSources
@@ -87,6 +89,12 @@ type Monitor struct {
 // SetGoogleNewsEnabled toggles the opt-in Google News source. Kept as a setter
 // rather than another positional argument on an already 14-parameter New().
 func (m *Monitor) SetGoogleNewsEnabled(v bool) { m.googleNewsEnabled = v }
+
+// SetSourceKeys sets the optional GitHub token and Stack Exchange key used
+// by the github and stackexchange sources (empty = anonymous, lower limits).
+func (m *Monitor) SetSourceKeys(githubToken, stackExchangeKey string) {
+	m.githubToken, m.stackExchangeKey = githubToken, stackExchangeKey
+}
 
 // SetCRMSync wires outbound lead events (webhooks/HubSpot/Attio). Optional.
 func (m *Monitor) SetCRMSync(d *crmsync.Dispatcher) { m.crm = d }
@@ -398,6 +406,10 @@ func (m *Monitor) crawlKeyword(ctx context.Context, wsID string, akw database.Li
 				alerts = append(alerts, m.crawlGoogleNews(ctx, wsID, akw)...)
 			case "bluesky": // sources
 				alerts = append(alerts, m.crawlBluesky(ctx, wsID, akw)...)
+			case "github":
+				alerts = append(alerts, m.crawlGitHub(ctx, wsID, akw)...)
+			case "stackexchange":
+				alerts = append(alerts, m.crawlStackExchange(ctx, wsID, akw)...)
 			}
 		}
 	}

@@ -49,17 +49,24 @@ type PublicSources struct {
 	RedditOAuth *RedditOAuth
 	HNBase      string
 	DevToBase   string
+	// sources: GitHub issue search and Stack Exchange; keys are optional.
+	GitHubBase        string
+	GitHubToken       string
+	StackExchangeBase string
+	StackExchangeKey  string
 }
 
 // DefaultPublicSources returns the production endpoints. The client has no
 // timeout of its own: callers bound each search with a context deadline.
 func DefaultPublicSources() *PublicSources {
 	return &PublicSources{
-		Client:      http.DefaultClient,
-		RedditBase:  "https://www.reddit.com",
-		RedditOAuth: RedditOAuthFromEnv(),
-		HNBase:      "https://hn.algolia.com",
-		DevToBase:   "https://dev.to",
+		Client:            http.DefaultClient,
+		RedditBase:        "https://www.reddit.com",
+		RedditOAuth:       RedditOAuthFromEnv(),
+		HNBase:            "https://hn.algolia.com",
+		DevToBase:         "https://dev.to",
+		GitHubBase:        "https://api.github.com",
+		StackExchangeBase: "https://api.stackexchange.com",
 	}
 }
 
@@ -73,16 +80,28 @@ func (s *PublicSources) Search(ctx context.Context, platform, term string, since
 		return s.SearchHackerNews(ctx, term, since)
 	case "devto":
 		return s.SearchDevTo(ctx, term, since)
+	case "github":
+		return s.SearchGitHub(ctx, term, since)
+	case "stackexchange":
+		return s.SearchStackExchange(ctx, term, since)
 	}
 	return nil, fmt.Errorf("no public search for platform %q", platform)
 }
 
 func (s *PublicSources) getJSON(ctx context.Context, rawURL string, out any) error {
+	return s.getJSONWith(ctx, rawURL, nil, out)
+}
+
+// getJSONWith is getJSON with extra request headers (auth, API version).
+func (s *PublicSources) getJSONWith(ctx context.Context, rawURL string, headers map[string]string, out any) error {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
 	if err != nil {
 		return err
 	}
 	req.Header.Set("User-Agent", "Mozilla/5.0 (compatible; LeadEcho/1.0)")
+	for k, v := range headers {
+		req.Header.Set(k, v)
+	}
 	resp, err := s.Client.Do(req)
 	if err != nil {
 		return err
@@ -313,5 +332,7 @@ func (m *Monitor) sources() *PublicSources {
 	if m.public != nil {
 		return m.public
 	}
-	return DefaultPublicSources()
+	s := DefaultPublicSources()
+	s.GitHubToken, s.StackExchangeKey = m.githubToken, m.stackExchangeKey
+	return s
 }

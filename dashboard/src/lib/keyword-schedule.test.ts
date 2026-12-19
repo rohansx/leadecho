@@ -8,6 +8,8 @@ test("effectiveCadence: stored wins, else 24h paid / 6h low-yield / 1h free", ()
   assert.equal(effectiveCadence("twitter", {}, rates), "24h");
   assert.equal(effectiveCadence("hackernews", {}, rates), "6h");
   assert.equal(effectiveCadence("lobsters", {}, rates), "1h");
+  assert.equal(effectiveCadence("github", {}, rates), "6h");
+  assert.equal(effectiveCadence("stackexchange", { stackexchange: "1h" }, rates), "1h");
   assert.equal(effectiveCadence("twitter", { twitter: "1h" }, rates), "1h");
   assert.equal(effectiveCadence("twitter", { twitter: "bogus" }, rates), "24h");
 });

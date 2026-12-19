@@ -240,17 +240,19 @@ func (ns NullNotificationChannel) Value() (driver.Value, error) {
 type PlatformType string
 
 const (
-	PlatformTypeHackernews   PlatformType = "hackernews"
-	PlatformTypeReddit       PlatformType = "reddit"
-	PlatformTypeTwitter      PlatformType = "twitter"
-	PlatformTypeLinkedin     PlatformType = "linkedin"
-	PlatformTypeDevto        PlatformType = "devto"
-	PlatformTypeLobsters     PlatformType = "lobsters"
-	PlatformTypeIndiehackers PlatformType = "indiehackers"
-	PlatformTypeQuora        PlatformType = "quora"
-	PlatformTypeExa          PlatformType = "exa"
-	PlatformTypeGooglenews   PlatformType = "googlenews"
-	PlatformTypeBluesky      PlatformType = "bluesky"
+	PlatformTypeHackernews    PlatformType = "hackernews"
+	PlatformTypeReddit        PlatformType = "reddit"
+	PlatformTypeTwitter       PlatformType = "twitter"
+	PlatformTypeLinkedin      PlatformType = "linkedin"
+	PlatformTypeDevto         PlatformType = "devto"
+	PlatformTypeLobsters      PlatformType = "lobsters"
+	PlatformTypeIndiehackers  PlatformType = "indiehackers"
+	PlatformTypeQuora         PlatformType = "quora"
+	PlatformTypeExa           PlatformType = "exa"
+	PlatformTypeGooglenews    PlatformType = "googlenews"
+	PlatformTypeBluesky       PlatformType = "bluesky"
+	PlatformTypeGithub        PlatformType = "github"
+	PlatformTypeStackexchange PlatformType = "stackexchange"
 )
 
 func (e *PlatformType) Scan(src interface{}) error {

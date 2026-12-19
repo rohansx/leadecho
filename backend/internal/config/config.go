@@ -121,7 +121,9 @@ type Config struct {
 	// and always on; GITHUB_TOKEN raises GitHub's limit from 60 to 5,000 calls
 	// an hour. Tier b is the research agent (Claude Sonnet 5.5 + an E2B
 	// sandbox), off when IDENTITY_AGENT_DAILY_CAP is 0 or no ANTHROPIC key.
-	GitHubToken           string `env:"GITHUB_TOKEN,default="`
+	GitHubToken string `env:"GITHUB_TOKEN,default="`
+	// sources: optional Stack Exchange app key (raises the 300/day anonymous quota).
+	StackExchangeKey      string `env:"STACKEXCHANGE_KEY,default="`
 	E2BAPIKey             string `env:"E2B_API_KEY,default="`
 	E2BTemplate           string `env:"E2B_TEMPLATE,default=leadecho-identity"`
 	IdentityAgentDailyCap int    `env:"IDENTITY_AGENT_DAILY_CAP,default=50"`
