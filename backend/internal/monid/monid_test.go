@@ -178,3 +178,25 @@ func TestPauseOnlyWhenQuotaGone(t *testing.T) {
 		t.Fatal("quota gone: endpoint should be paused")
 	}
 }
+
+func TestRedditRoute(t *testing.T) {
+	b := redditIn(map[string]any{"query": `"granola"`, "sort": "relevance", "timeframe": "week"})
+	if b["postedWithin"] != "this-week" || b["sort"] != "relevance" || b["limit"] != 25 {
+		t.Fatalf("reddit body %v", b)
+	}
+	if redditOut(map[string]any{"query": "x", "posts": []any{}}, nil) != nil {
+		t.Fatal("no posts must be a miss")
+	}
+	c := New("k", "http://127.0.0.1:1", zerolog.Nop())
+	for i := 0; i < 150; i++ {
+		if !c.take("/free/reddit/search", 150) {
+			t.Fatalf("cap hit early at %d", i)
+		}
+	}
+	if c.take("/free/reddit/search", 150) {
+		t.Fatal("151st call allowed")
+	}
+	if !c.take("/free/people/enrich", 0) {
+		t.Fatal("uncapped route refused")
+	}
+}

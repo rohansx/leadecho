@@ -1,22 +1,26 @@
 // Pure helpers for the Keywords page: effective scan cadence, cost, one-line
 // schedule summary and the "paid sources every 24h" bulk plan. Mirrors
-// backend/internal/cadence (Default=1h, PaidDefault=24h for priced platforms).
+// backend/internal/cadence (Default=1h, PaidDefault=24h for priced platforms,
+// LowYieldDefault=6h for dev.to, Hacker News and Bluesky).
 
 export type CadenceMap = Record<string, string>;
 export type Rates = Record<string, number>;
 
 export const PAID_DEFAULT = "24h";
 const FREE_DEFAULT = "1h";
+const LOW_YIELD_DEFAULT = "6h";
+const LOW_YIELD = new Set(["devto", "hackernews", "bluesky"]);
 const HOURS: Record<string, number> = { "15m": 0.25, "30m": 0.5, "1h": 1, "3h": 3, "4h": 4, "6h": 6, "12h": 12, "24h": 24 };
 const MONTH_HOURS = 30 * 24;
 
 export const isPaid = (platform: string, rates: Rates): boolean => (rates[platform] ?? 0) > 0;
 
-/** Cadence the scheduler actually uses: stored value, else 24h for paid / 1h for free. */
+/** Cadence the scheduler actually uses: stored value, else 24h paid / 6h low-yield free / 1h free. */
 export function effectiveCadence(platform: string, stored: CadenceMap, rates: Rates): string {
   const v = stored[platform];
   if (v && HOURS[v]) return v;
-  return isPaid(platform, rates) ? PAID_DEFAULT : FREE_DEFAULT;
+  if (isPaid(platform, rates)) return PAID_DEFAULT;
+  return LOW_YIELD.has(platform) ? LOW_YIELD_DEFAULT : FREE_DEFAULT;
 }
 
 export function platformCost(platform: string, cadence: string, rates: Rates): number {
