@@ -9,7 +9,7 @@ export type Rates = Record<string, number>;
 export const PAID_DEFAULT = "24h";
 const FREE_DEFAULT = "1h";
 const LOW_YIELD_DEFAULT = "6h";
-const LOW_YIELD = new Set(["devto", "hackernews", "bluesky"]);
+const LOW_YIELD = new Set(["devto", "hackernews", "bluesky", "github", "stackexchange"]);
 const HOURS: Record<string, number> = { "15m": 0.25, "30m": 0.5, "1h": 1, "3h": 3, "4h": 4, "6h": 6, "12h": 12, "24h": 24 };
 const MONTH_HOURS = 30 * 24;
 

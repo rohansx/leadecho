@@ -15,7 +15,7 @@ import (
 // KeywordPlatforms are the sources a suggestion may name (a subset of the
 // platform_type enum; the paid ones are only offered when the workspace has
 // paid data).
-var KeywordPlatforms = []string{"reddit", "hackernews", "twitter", "linkedin", "devto", "bluesky", "exa", "lobsters", "indiehackers"}
+var KeywordPlatforms = []string{"reddit", "hackernews", "twitter", "linkedin", "devto", "bluesky", "exa", "lobsters", "indiehackers", "github", "stackexchange"}
 
 // ProductBrief is what the keyword jobs know about the product.
 type ProductBrief struct {
@@ -60,7 +60,7 @@ const keywordRules = `How good keywords look (each is searched as a phrase on so
 - Cover the product's edge: when the positioning, a feature or a segment names something specific (a language such as Hinglish, a region, an industry, an integration, privacy, a price), write phrases a buyer with THAT need types. Those buyers have the fewest alternatives
 - Avoid phrases a competitor's founder uses to promote their own app ("open-source X alternative", "I built a X"): in crowded markets these mostly find launch posts
 - Avoid words with another common meaning (a brand that is also a food or a word)
-- Platforms, chosen by where these buyers post: reddit (most buyers ask here), hackernews (technical and startup buyers), twitter (complaints and "anyone know a tool" asks; promotion-heavy for consumer and indie tools), linkedin (business buyers; priciest, rarely yields leads, so only for B2B buyers who post there), devto and lobsters (developers picking a developer tool only), bluesky, indiehackers (founders), exa (web-wide search)`
+- Platforms, chosen by where these buyers post: reddit (most buyers ask here), hackernews (technical and startup buyers), twitter (complaints and "anyone know a tool" asks; promotion-heavy for consumer and indie tools), linkedin (business buyers; priciest, rarely yields leads, so only for B2B buyers who post there), devto, lobsters, github (issues) and stackexchange (Stack Overflow questions) (developers picking a developer tool only), bluesky, indiehackers (founders), exa (web-wide search)`
 
 const suggestSystemPrompt = `You write social-listening keywords that find people who are likely to buy a product.
 

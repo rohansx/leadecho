@@ -117,6 +117,11 @@ func TestPaidDefaults(t *testing.T) {
 			t.Errorf("%s default = %v, want 1h", p, got)
 		}
 	}
+	for _, p := range []string{"github", "stackexchange"} {
+		if got := none.Interval(p); got != LowYieldDefault {
+			t.Errorf("%s default = %v, want 6h", p, got)
+		}
+	}
 	if m, err := Parse([]byte(`{"twitter":"4h"}`)); err != nil || m.Interval("twitter") != 4*time.Hour {
 		t.Errorf("4h option: %v %v", m, err)
 	}

@@ -13,6 +13,8 @@ export const PLATFORMS = [
   "quora",
   "exa",
   "bluesky", // sources
+  "github",
+  "stackexchange",
 ] as const;
 export type Platform = (typeof PLATFORMS)[number];
 

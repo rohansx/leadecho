@@ -22,7 +22,7 @@ const (
 	maxReplyLen   = 10000
 )
 
-var platformEnum = `{"type":"string","enum":["reddit","hackernews","devto","lobsters","indiehackers","twitter","linkedin","quora","exa","googlenews","bluesky"]}`
+var platformEnum = `{"type":"string","enum":["reddit","hackernews","devto","lobsters","indiehackers","twitter","linkedin","quora","exa","googlenews","bluesky","github","stackexchange"]}`
 
 func writeTools(d Deps) []Tool {
 	return []Tool{

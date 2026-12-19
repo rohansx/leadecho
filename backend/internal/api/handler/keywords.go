@@ -29,6 +29,7 @@ var (
 		"indiehackers": true, "twitter": true, "linkedin": true, "quora": true,
 		"exa": true, "googlenews": true,
 		"bluesky": true, // sources
+		"github":  true, "stackexchange": true,
 	}
 	validMatchTypes = map[string]bool{"contains": true, "broad": true, "exact": true, "phrase": true}
 )

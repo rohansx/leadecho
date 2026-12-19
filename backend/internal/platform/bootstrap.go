@@ -109,6 +109,7 @@ func Bootstrap(ctx context.Context, logger zerolog.Logger) (*Shared, error) {
 		researcherSvc,
 	)
 	mon.SetGoogleNewsEnabled(cfg.GoogleNewsEnabled)
+	mon.SetSourceKeys(cfg.GitHubToken, cfg.StackExchangeKey)
 	// treg feature: hosted X/LinkedIn sources + Reddit comment search.
 	tregClient := treg.New(treg.Config{Token: cfg.TregToken, OrgID: cfg.TregOrgID, BaseURL: cfg.TregBaseURL, MaxCostMicro: cfg.TregMaxCostMicro}, queries, logger)
 	mon.SetTreg(tregClient)

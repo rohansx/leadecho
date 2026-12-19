@@ -30,15 +30,17 @@ export const Route = createFileRoute("/_dashboard/keywords")({
   component: KeywordsPage,
 });
 
-const platformOptions = ["reddit", "hackernews", "devto", "googlenews", "lobsters", "indiehackers", "twitter", "linkedin", "exa", "bluesky"] as const;
+const platformOptions = ["reddit", "hackernews", "devto", "googlenews", "lobsters", "indiehackers", "twitter", "linkedin", "exa", "bluesky", "github", "stackexchange"] as const;
+// sources: github/stackexchange are unproven, so new keywords leave them off (opt-in).
+const OPT_IN_PLATFORMS: readonly string[] = ["github", "stackexchange"];
 const matchTypes = ["broad", "exact", "phrase"] as const;
 
 function KeywordsPage() {
   const queryClient = useQueryClient();
   const [newTerm, setNewTerm] = useState("");
-  const [selectedPlatforms, setSelectedPlatforms] = useState<string[]>([
-    ...platformOptions,
-  ]);
+  const [selectedPlatforms, setSelectedPlatforms] = useState<string[]>(
+    platformOptions.filter((p) => !OPT_IN_PLATFORMS.includes(p)),
+  );
   const [matchType, setMatchType] = useState<string>("broad");
   const [negativeTerms, setNegativeTerms] = useState("");
   const [subreddits, setSubreddits] = useState("");
