@@ -113,8 +113,11 @@ func (b *Builder) buildGoal(ctx context.Context, wsID string, bp BrandProfile, g
 		mu    sync.Mutex
 		posts []monitor.Post
 		hits  = map[string]int{}
-		onTop = map[string]bool{} // post URL -> it contains the keyword that found it
-		wg    sync.WaitGroup
+		// A search that failed (Reddit answers 403 from a blocked address, or the
+		// run timed out) says nothing about the keyword.
+		untested = map[string]bool{}
+		onTop    = map[string]bool{} // post URL -> it contains the keyword that found it
+		wg       sync.WaitGroup
 	)
 	since := time.Now().Add(-sampleLookback)
 	for _, kw := range p.Keywords {
@@ -131,6 +134,9 @@ func (b *Builder) buildGoal(ctx context.Context, wsID string, bp BrandProfile, g
 				mu.Lock()
 				posts = append(posts, found...)
 				hits[kw] += len(found)
+				if err != nil {
+					untested[kw] = true
+				}
 				for _, f := range found {
 					if mentions(f, kw) {
 						onTop[f.URL] = true
@@ -143,7 +149,7 @@ func (b *Builder) buildGoal(ctx context.Context, wsID string, bp BrandProfile, g
 	wg.Wait()
 
 	emit("samples", SamplesEvent{Goal: g, Posts: pickSamples(posts, samplesPerListener, onTop)})
-	p.Keywords = keepProductive(p.Keywords, hits)
+	p.Keywords = keepProductive(p.Keywords, hits, untested)
 	emit("listener_proposal", p)
 }
 
@@ -198,12 +204,13 @@ func (b *Builder) draft(ctx context.Context, wsID string, bp BrandProfile, g Goa
 	return p
 }
 
-// keepProductive drops keywords that found nothing anywhere, unless none
-// found anything (then the user decides; nothing to rank by).
-func keepProductive(keywords []string, hits map[string]int) []string {
+// keepProductive drops keywords that found nothing on every source that
+// answered, unless none found anything (then the user decides; nothing to
+// rank by). A keyword with a failed search is kept: it was not fully tested.
+func keepProductive(keywords []string, hits map[string]int, untested map[string]bool) []string {
 	var out []string
 	for _, k := range keywords {
-		if hits[k] > 0 {
+		if hits[k] > 0 || untested[k] {
 			out = append(out, k)
 		}
 	}
