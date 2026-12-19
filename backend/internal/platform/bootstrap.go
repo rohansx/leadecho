@@ -27,7 +27,6 @@ import (
 	"leadecho/internal/knowledge"
 	"leadecho/internal/llm"
 	"leadecho/internal/metrics"
-	"leadecho/internal/monid"
 	"leadecho/internal/monitor"
 	"leadecho/internal/onboarding"
 	"leadecho/internal/reply"
@@ -118,9 +117,6 @@ func Bootstrap(ctx context.Context, logger zerolog.Logger) (*Shared, error) {
 	// Every treg call: global /ops switch, the workspace's paid-data access,
 	// then one credit. Identical calls within TREG_CACHE_TTL are free.
 	tregClient.SetMeter(billing.NewPaidDataMeter(queries, credits))
-	if m := monid.New(cfg.MonidAPIKey, cfg.MonidBaseURL, logger); m != nil {
-		tregClient.SetFreeFirst(m) // free people lookups first, treg on any miss
-	}
 	if c := treg.NewRedisCache(redis); c != nil {
 		tregClient.SetCache(c, cfg.TregCacheTTL)
 		mon.SetTregState(c)
