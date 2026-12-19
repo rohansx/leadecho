@@ -24,7 +24,7 @@ ORDER BY w.created_at DESC;
 
 -- name: OpsSpendSince :one
 SELECT coalesce((SELECT sum(t.cost_micro) FROM treg_calls t WHERE t.created_at >= @since::timestamptz), 0)::bigint AS treg_micro,
-       coalesce((SELECT count(*) FROM treg_calls t2 WHERE t2.created_at >= @since::timestamptz), 0)::int AS treg_calls,
+       coalesce((SELECT count(*) FROM treg_calls t2 WHERE t2.created_at >= @since::timestamptz AND t2.tool NOT LIKE 'monid.%'), 0)::int AS treg_calls,
        coalesce((SELECT sum(e.estimated_cost_usd::numeric) FROM llm_usage_events e WHERE e.created_at >= @since::timestamptz), 0)::float8 AS ai_usd;
 
 -- name: OpsSetPlan :exec
