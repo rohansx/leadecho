@@ -36,6 +36,27 @@ type Client struct {
 	logger    zerolog.Logger
 	pausedTil sync.Map // endpoint -> time.Time
 	now       func() time.Time
+	mu        sync.Mutex
+	used      map[string]int // endpoint -> calls today (routes with a daily cap)
+	usedDay   string
+}
+
+// take counts one call against a route's daily cap. ponytail: in memory, so
+// a restart or a second replica resets it; Monid's own 429 still stops us.
+func (c *Client) take(endpoint string, daily int) bool {
+	if daily <= 0 {
+		return true
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if day := c.now().UTC().Format(time.DateOnly); day != c.usedDay || c.used == nil {
+		c.used, c.usedDay = map[string]int{}, day
+	}
+	if c.used[endpoint] >= daily {
+		return false
+	}
+	c.used[endpoint]++
+	return true
 }
 
 // New returns nil when no key is set.
@@ -60,15 +81,21 @@ type route struct {
 	// budget bounds one attempt (run plus polling), leaving the caller's
 	// deadline time for treg. An email miss can take Monid about a minute.
 	budget time.Duration
+	// daily caps this route's calls per UTC day (0 = Monid's own limits only),
+	// so a cheap, frequent tool can't use up the 300 shared free calls.
+	daily int
 }
 
 // ponytail: input field names follow Monid's endpoint summaries ("url",
 // "firstName", "lastName", "companyDomain", "description"). Confirm them
 // with POST /v1/inspect once a key exists.
 var routes = map[string]route{
-	"treg.people.enrich":     {"/free/linkedin/enrich", linkedInIn, profileOut, 20 * time.Second},
-	"treg.people.email.find": {"/free/people/enrich", emailIn, emailOut, 25 * time.Second},
-	"treg.people.search":     {"/free/people/search-by-description", searchIn, searchOut, 60 * time.Second},
+	"treg.people.enrich":     {"/free/linkedin/enrich", linkedInIn, profileOut, 20 * time.Second, 0},
+	"treg.people.email.find": {"/free/people/enrich", emailIn, emailOut, 25 * time.Second, 0},
+	"treg.people.search":     {"/free/people/search-by-description", searchIn, searchOut, 60 * time.Second, 0},
+	// Reddit saves ~$0.0004 a search, people lookups $0.001-0.007: keep half
+	// the shared 300 for them.
+	"anyapi.reddit.search": {"/free/reddit/search", redditIn, redditOut, 20 * time.Second, 150},
 }
 
 func (c *Client) Handles(tool string) bool {
@@ -88,6 +115,9 @@ func (c *Client) Try(ctx context.Context, req treg.Request) (*treg.Response, str
 	}
 	if until, ok := c.pausedTil.Load(r.endpoint); ok && c.now().Before(until.(time.Time)) {
 		return nil, "", "" // rate limited: no call made
+	}
+	if !c.take(r.endpoint, r.daily) {
+		return nil, "", "" // this route's share of today's free calls is used
 	}
 	tool := "monid" + strings.ReplaceAll(r.endpoint, "/", ".")
 	rctx, cancel := context.WithTimeout(ctx, r.budget)
@@ -281,7 +311,31 @@ func searchIn(b map[string]any) map[string]any {
 	return nil
 }
 
+// redditIn maps anyapi's {query, sort, timeframe} to Monid's search.
+func redditIn(b map[string]any) map[string]any {
+	q := str(b, "query")
+	if q == "" {
+		return nil
+	}
+	within := map[string]string{"hour": "yesterday", "day": "yesterday", "week": "this-week", "month": "this-month", "year": "this-year", "all": "all-time"}[str(b, "timeframe")]
+	sort := str(b, "sort")
+	if sort != "relevance" && sort != "new" && sort != "top" && sort != "comments" {
+		sort = "relevance"
+	}
+	return map[string]any{"query": q, "sort": sort, "postedWithin": firstNonEmpty(within, "this-week"), "limit": 25}
+}
+
 // ---- Monid output -> treg output ---------------------------------------------
+
+// redditOut passes Monid's posts through: the monitor's generic row parser
+// reads id, url, title, subreddit, author.handle, text, likes, comments, postedAt.
+func redditOut(o any, _ map[string]any) map[string]any {
+	m, _ := o.(map[string]any)
+	if posts, ok := m["posts"].([]any); ok && len(posts) > 0 {
+		return map[string]any{"posts": posts}
+	}
+	return nil
+}
 
 func profileOut(o any, in map[string]any) map[string]any {
 	m, _ := o.(map[string]any)

@@ -4,9 +4,10 @@ import { effectiveCadence, paidSlowdownPlan, platformCost, scheduleSummary, trun
 
 const rates = { twitter: 0.00075, reddit: 0.0009, hackernews: 0, bluesky: 0 };
 
-test("effectiveCadence: stored wins, else 24h paid / 1h free", () => {
+test("effectiveCadence: stored wins, else 24h paid / 6h low-yield / 1h free", () => {
   assert.equal(effectiveCadence("twitter", {}, rates), "24h");
-  assert.equal(effectiveCadence("hackernews", {}, rates), "1h");
+  assert.equal(effectiveCadence("hackernews", {}, rates), "6h");
+  assert.equal(effectiveCadence("lobsters", {}, rates), "1h");
   assert.equal(effectiveCadence("twitter", { twitter: "1h" }, rates), "1h");
   assert.equal(effectiveCadence("twitter", { twitter: "bogus" }, rates), "24h");
 });
@@ -18,7 +19,7 @@ test("platformCost matches backend preview math", () => {
 });
 
 test("scheduleSummary groups paid and free", () => {
-  assert.equal(scheduleSummary(["twitter", "reddit", "hackernews"], {}, rates), "Paid every 24h · free every 1h");
+  assert.equal(scheduleSummary(["twitter", "reddit", "hackernews"], {}, rates), "Paid every 24h · free every 6h");
   assert.equal(scheduleSummary(["twitter", "reddit"], { twitter: "1h" }, rates), "Paid every 1h/24h");
   assert.equal(scheduleSummary(["bluesky"], { bluesky: "30m" }, rates), "Free every 30m");
   assert.equal(scheduleSummary([], {}, rates), "No platforms");

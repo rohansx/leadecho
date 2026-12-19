@@ -21,17 +21,25 @@ const Default = time.Hour
 // room for scoring, hiring signals and drafts.
 const PaidDefault = 24 * time.Hour
 
+// LowYieldDefault applies to free platforms that rarely bring a lead. The
+// search is free but every post it returns is scored by AI: over 30 days in
+// production, dev.to, Hacker News and Bluesky brought 5,459 posts and 4 leads
+// (Reddit: 6,814 and 603).
+const LowYieldDefault = 6 * time.Hour
+
+var lowYield = map[string]bool{"devto": true, "hackernews": true, "bluesky": true}
+
 // defaultFor is the cadence a platform gets when none is set.
 func defaultFor(platform string) time.Duration {
-	if CostPerCall[platform] > 0 {
-		return PaidDefault
-	}
-	return Default
+	return Options[defaultLabel(platform)]
 }
 
 func defaultLabel(platform string) string {
-	if CostPerCall[platform] > 0 {
+	switch {
+	case CostPerCall[platform] > 0:
 		return "24h"
+	case lowYield[platform]:
+		return "6h"
 	}
 	return "1h"
 }
