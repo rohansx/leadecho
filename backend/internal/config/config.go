@@ -113,6 +113,10 @@ type Config struct {
 	TregCacheTTL time.Duration `env:"TREG_CACHE_TTL,default=4h"`
 	// enrich: treg lead enrichment (qualified leads only) + tracked profiles.
 	EnrichDailyCap int `env:"ENRICH_DAILY_CAP,default=25"`
+	// monid: Monid's free people tools are tried before treg's paid ones
+	// (profile, work email, people search). Empty key: treg only.
+	MonidAPIKey  string `env:"MONID_API_KEY,default="`
+	MonidBaseURL string `env:"MONID_BASE_URL,default=https://api.monid.ai"`
 	// identity: who is behind a forum handle. Tier a (public profiles) is free
 	// and always on; GITHUB_TOKEN raises GitHub's limit from 60 to 5,000 calls
 	// an hour. Tier b is the research agent (Claude Sonnet 5.5 + an E2B

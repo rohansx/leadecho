@@ -231,7 +231,7 @@ func (q *Queries) OpsSetScanningPaused(ctx context.Context, arg OpsSetScanningPa
 
 const opsSpendSince = `-- name: OpsSpendSince :one
 SELECT coalesce((SELECT sum(t.cost_micro) FROM treg_calls t WHERE t.created_at >= $1::timestamptz), 0)::bigint AS treg_micro,
-       coalesce((SELECT count(*) FROM treg_calls t2 WHERE t2.created_at >= $1::timestamptz), 0)::int AS treg_calls,
+       coalesce((SELECT count(*) FROM treg_calls t2 WHERE t2.created_at >= $1::timestamptz AND t2.tool NOT LIKE 'monid.%'), 0)::int AS treg_calls,
        coalesce((SELECT sum(e.estimated_cost_usd::numeric) FROM llm_usage_events e WHERE e.created_at >= $1::timestamptz), 0)::float8 AS ai_usd
 `
 
