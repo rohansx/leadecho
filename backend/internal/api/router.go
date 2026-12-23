@@ -383,8 +383,11 @@ func NewRouter(logger zerolog.Logger, db *pgxpool.Pool, redis *goredis.Client, c
 			r.Get("/workspace-api-keys/tools", publicAPI.ToolCatalog)
 
 			// chat: "Ask LeadEcho" in-app assistant (P2 #15)
-			// tool gate: optional policy check, for the assistant only (off without TOOL_GATE_URL)
-			chatTools := chat.WithGate(agentTools.WithResearch(toolDeps), cfg.ToolGateURL, cfg.ToolGateToken, cfg.ToolGateMode, logger)
+			// tool gate: optional policy check, for the assistant and automations (off without TOOL_GATE_URL)
+			gated := func(ts chat.ToolSet) chat.ToolSet {
+				return chat.WithGate(ts, cfg.ToolGateURL, cfg.ToolGateToken, cfg.ToolGateMode, cfg.ToolGateWorkspaces, logger)
+			}
+			chatTools := gated(agentTools.WithResearch(toolDeps))
 			chatH := handler.NewChatHandler(queries, chatTools, llmRouter, logger)
 			chatH.SetLeadStore(queries)
 			chatH.SetCredits(credits)
@@ -461,7 +464,7 @@ func NewRouter(logger zerolog.Logger, db *pgxpool.Pool, redis *goredis.Client, c
 			r.Put("/chat/customers", chatH.PutCustomers)
 			// end chat
 			// automations (P2 #17): scheduled playbooks + prompt library
-			autoH := handler.NewAutomationHandler(queries, automation.NewService(queries, agentTools,
+			autoH := handler.NewAutomationHandler(queries, automation.NewService(queries, gated(agentTools),
 				cfg.ResendAPIKey, cfg.DigestFromEmail, cfg.FrontendURL, logger))
 			r.Get("/automations", autoH.List)
 			r.Post("/automations", autoH.Create)

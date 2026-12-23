@@ -186,6 +186,9 @@ type Config struct {
 	ToolGateURL   string `env:"TOOL_GATE_URL,default="`
 	ToolGateToken string `env:"TOOL_GATE_TOKEN,default="`
 	ToolGateMode  string `env:"TOOL_GATE_MODE,default=watch"`
+	// Workspace ids the gate is asked about, comma-separated. Empty = all.
+	// The gate's owner sees what it reports, so do not send them other customers' calls.
+	ToolGateWorkspaces string `env:"TOOL_GATE_WORKSPACES,default="`
 
 	// Redis Streams backbone
 	StreamsEnabled                     bool   `env:"STREAMS_ENABLED,default=false"`

@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -38,6 +39,7 @@ type gate struct {
 	ToolSet
 	url, token string
 	enforce    bool
+	workspaces []string // empty: all
 	logger     zerolog.Logger
 
 	timeout, pause, retryWait time.Duration
@@ -47,13 +49,15 @@ type gate struct {
 	pausedUntil time.Time
 }
 
-// WithGate puts the gate at url in front of ts. Without a url it returns ts.
-func WithGate(ts ToolSet, url, token, mode string, logger zerolog.Logger) ToolSet {
+// WithGate puts the gate at url in front of ts, for the comma-separated
+// workspace ids (all when empty). Without a url it returns ts.
+func WithGate(ts ToolSet, url, token, mode, workspaces string, logger zerolog.Logger) ToolSet {
 	if url == "" {
 		return ts
 	}
 	return &gate{ToolSet: ts, url: strings.TrimRight(url, "/"), token: strings.TrimSpace(token), enforce: mode == GateEnforce, logger: logger,
-		timeout: gateTimeout, pause: gatePause, retryWait: time.Second}
+		workspaces: strings.FieldsFunc(workspaces, func(r rune) bool { return r == ',' || r == ' ' }),
+		timeout:    gateTimeout, pause: gatePause, retryWait: time.Second}
 }
 
 // decision is the gate's answer to POST /decide.
@@ -79,6 +83,9 @@ type outcome struct {
 var errGateUnavailable = &tools.Error{Msg: "This action could not be checked against the tool policy, so it was not run. Try again shortly."}
 
 func (g *gate) Call(ctx context.Context, ws string, scopes []string, name string, args json.RawMessage) (any, error) {
+	if len(g.workspaces) > 0 && !slices.Contains(g.workspaces, ws) {
+		return g.ToolSet.Call(ctx, ws, scopes, name, args)
+	}
 	if g.paused() {
 		if g.enforce {
 			return nil, errGateUnavailable

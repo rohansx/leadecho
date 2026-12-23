@@ -78,7 +78,7 @@ func (g *fakeGate) noOutcome(t *testing.T) {
 
 // testGate wraps ts with a short timeout; its log is safe to read once Call returned.
 func testGate(ts ToolSet, url, mode string, log io.Writer) *gate {
-	g := WithGate(ts, url+"/", "tok", mode, zerolog.New(zerolog.SyncWriter(log))).(*gate)
+	g := WithGate(ts, url+"/", "tok", mode, "", zerolog.New(zerolog.SyncWriter(log))).(*gate)
 	g.timeout, g.retryWait = 100*time.Millisecond, time.Millisecond
 	return g
 }
@@ -93,8 +93,31 @@ func queueTools(err error) *fakeTools {
 
 func TestGateOffReturnsTheRegistryItself(t *testing.T) {
 	ft := &fakeTools{}
-	if got := WithGate(ft, "", "tok", GateEnforce, zerolog.Nop()); got != ToolSet(ft) {
+	if got := WithGate(ft, "", "tok", GateEnforce, "", zerolog.Nop()); got != ToolSet(ft) {
 		t.Fatalf("got %T, want the registry unwrapped", got)
+	}
+}
+
+func TestGateIsAskedOnlyAboutItsWorkspaces(t *testing.T) {
+	for _, tc := range []struct {
+		workspaces string
+		asked      bool
+	}{{"", true}, {"ws-1", true}, {"ws-0, ws-1", true}, {"ws-10", false}, {"ws-2,ws-3", false}} {
+		t.Run(tc.workspaces, func(t *testing.T) {
+			var asked atomic.Bool
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				asked.Store(true)
+				_, _ = io.WriteString(w, `{"decision":"deny","reason":"argument_invalid"}`)
+			}))
+			defer srv.Close()
+			ft := queueTools(nil)
+			if res, err := callQueue(context.Background(), WithGate(ft, srv.URL, "tok", GateWatch, tc.workspaces, zerolog.Nop())); err != nil || res != "tool output" {
+				t.Fatalf("got %v, %v", res, err)
+			}
+			if asked.Load() != tc.asked {
+				t.Fatalf("gate asked: %v, want %v", asked.Load(), tc.asked)
+			}
+		})
 	}
 }
 

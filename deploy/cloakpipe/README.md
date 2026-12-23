@@ -1,16 +1,17 @@
 # Tool gate for the assistant
 
-Optional. With `TOOL_GATE_URL` set, the in-app assistant ("Ask LeadEcho") asks
-a [CloakPipe](https://github.com/rohansx/cloakpipe) gate about every tool call,
+Optional. With `TOOL_GATE_URL` set, the in-app assistant ("Ask LeadEcho") and
+automations ask a [CloakPipe](https://github.com/rohansx/cloakpipe) gate about every tool call,
 and the gate keeps a signed record. The rules are in
-[`leadecho.manifest.yaml`](leadecho.manifest.yaml). MCP, the public API and
-automations are not gated. The code is `backend/internal/chat/gate.go`.
+[`leadecho.manifest.yaml`](leadecho.manifest.yaml). MCP and the public
+API are not gated. The code is `backend/internal/chat/gate.go`.
 
 | API variable | |
 |---|---|
 | `TOOL_GATE_URL` | e.g. `http://gate:8900`. Empty: off. |
 | `TOOL_GATE_TOKEN` | the content of the gate's token file |
 | `TOOL_GATE_MODE` | `watch` (default): every tool runs as without a gate. `enforce`: a tool runs only when the gate allows it. |
+| `TOOL_GATE_WORKSPACES` | comma-separated workspace ids to ask about. Empty: all. Whoever runs the gate sees its reports, so list only workspaces whose owners know. |
 
 A call waits at most 500 ms for an answer. After three failures in a row the
 gate is left alone for 30 s: `watch` runs tools without asking, `enforce`
