@@ -19,6 +19,10 @@ const devJWTSecret = "leadecho-dev-secret-change-in-prod"
 // since one leaked secret would otherwise forge sessions AND decrypt every
 // stored BYOK key / session cookie.
 func (c *Config) Validate() error {
+	// A typo must not quietly turn enforce into watch.
+	if c.ToolGateURL != "" && c.ToolGateMode != "watch" && c.ToolGateMode != "enforce" {
+		return errors.New("TOOL_GATE_MODE must be watch or enforce")
+	}
 	if c.Environment == "development" {
 		return nil
 	}
@@ -175,6 +179,13 @@ type Config struct {
 
 	// automations (P2 #17): scheduler for user-enabled automations, runs wherever the monitor runs.
 	AutomationsEnabled bool `env:"AUTOMATIONS_ENABLED,default=true"`
+
+	// Tool gate: a CloakPipe gate asked about each tool call of the in-app
+	// assistant. Empty URL = off. watch only logs; enforce refuses.
+	// See deploy/cloakpipe/README.md.
+	ToolGateURL   string `env:"TOOL_GATE_URL,default="`
+	ToolGateToken string `env:"TOOL_GATE_TOKEN,default="`
+	ToolGateMode  string `env:"TOOL_GATE_MODE,default=watch"`
 
 	// Redis Streams backbone
 	StreamsEnabled                     bool   `env:"STREAMS_ENABLED,default=false"`

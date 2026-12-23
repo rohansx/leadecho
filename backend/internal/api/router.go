@@ -19,6 +19,7 @@ import (
 	"leadecho/internal/auth"
 	"leadecho/internal/automation" // automations (P2 #17)
 	"leadecho/internal/billing"
+	"leadecho/internal/chat"
 	"leadecho/internal/clientip"
 	"leadecho/internal/competitors"
 	"leadecho/internal/config"
@@ -382,7 +383,9 @@ func NewRouter(logger zerolog.Logger, db *pgxpool.Pool, redis *goredis.Client, c
 			r.Get("/workspace-api-keys/tools", publicAPI.ToolCatalog)
 
 			// chat: "Ask LeadEcho" in-app assistant (P2 #15)
-			chatH := handler.NewChatHandler(queries, agentTools.WithResearch(toolDeps), llmRouter, logger)
+			// tool gate: optional policy check, for the assistant only (off without TOOL_GATE_URL)
+			chatTools := chat.WithGate(agentTools.WithResearch(toolDeps), cfg.ToolGateURL, cfg.ToolGateToken, cfg.ToolGateMode, logger)
+			chatH := handler.NewChatHandler(queries, chatTools, llmRouter, logger)
 			chatH.SetLeadStore(queries)
 			chatH.SetCredits(credits)
 			// ops: operator console, email allowlist only (OPS_ADMIN_EMAILS)

@@ -1,0 +1,93 @@
+# What the in-app assistant ("Ask LeadEcho") may do, as rules for a CloakPipe
+# gate. One entry per tool in backend/internal/tools, with the bounds of its
+# InputSchema: change both together. A tool or argument missing here is
+# refused (in shadow mode: reported). See README.md.
+#
+# `effect` makes a call a tracked operation, so that a repeat is not run
+# again. It is set only where a repeat does harm: a second public post, a
+# second lead.created webhook. The other writes stay unmarked on purpose:
+# moving a lead back to a stage it had before is a normal call, and the gate
+# does not see the workspace, so two customers creating the same listener
+# would look like one operation.
+release: ask-leadecho
+version: "1"
+
+tools:
+  # Reads
+  search_mentions:
+    args:
+      query: { type: string, max_len: 500 }
+      status: { type: string, enum: [new, reviewed, replied, archived, spam] }
+      intent: { type: string, enum: [buy_signal, complaint, recommendation_ask, comparison, general] }
+      platform: { type: string, enum: [reddit, hackernews, devto, lobsters, indiehackers, twitter, linkedin, quora, exa, googlenews, bluesky, github, stackexchange] }
+      tier: { type: string, enum: [leads_ready] }
+      limit: { type: integer, min: 1, max: 100 }
+      offset: { type: integer, min: 0 }
+  list_leads:
+    args:
+      stage: { type: string, enum: [prospect, qualified, engaged, converted, lost] }
+      limit: { type: integer, min: 1, max: 100 }
+      offset: { type: integer, min: 0 }
+  get_lead:
+    args:
+      lead_id: { type: string, pattern: "[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}", required: true }
+  attribution_report:
+    args:
+      days: { type: integer, min: 1, max: 365 }
+  weekly_summary:
+    args:
+      days: { type: integer, min: 1, max: 90 }
+
+  # Web research (one credit a call)
+  web_search:
+    args:
+      query: { type: string, min_len: 2, max_len: 300, required: true }
+  company_open_jobs:
+    args:
+      company: { type: string, min_len: 2, max_len: 120, required: true }
+
+  # Writes inside LeadEcho
+  draft_reply:
+    args:
+      mention_id: { type: string, pattern: "[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}", required: true }
+  create_listener:
+    args:
+      name: { type: string, min_len: 1, max_len: 200, required: true }
+      description: { type: string, max_len: 2000 }
+      looks_for: { type: string, max_len: 2000 }
+      skips: { type: string, max_len: 2000 }
+      keywords: { type: array, max_len: 25, items: { type: string, max_len: 100 } }
+      platforms: { type: array, max_len: 13, items: { type: string, enum: [reddit, hackernews, devto, lobsters, indiehackers, twitter, linkedin, quora, exa, googlenews, bluesky, github, stackexchange] } }
+  tune_listener:
+    args:
+      listener_id: { type: string, pattern: "[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}", required: true }
+      looks_for: { type: string, max_len: 2000 }
+      skips: { type: string, max_len: 2000 }
+      add_keywords: { type: array, max_len: 25, items: { type: string, max_len: 100 } }
+      remove_keywords: { type: array, max_len: 25, items: { type: string, max_len: 100 } }
+      platforms: { type: array, max_len: 13, items: { type: string, enum: [reddit, hackernews, devto, lobsters, indiehackers, twitter, linkedin, quora, exa, googlenews, bluesky, github, stackexchange] } }
+  mute:
+    args:
+      kind: { type: string, enum: [author, domain, keyword, subreddit, topic], required: true }
+      value: { type: string, min_len: 1, max_len: 200, required: true }
+  set_stage:
+    args:
+      lead_id: { type: string, pattern: "[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}", required: true }
+      stage: { type: string, enum: [prospect, qualified, engaged, converted, lost], required: true }
+
+  # Writes that leave LeadEcho
+  queue_reply: # posted publicly by the browser extension
+    args:
+      reply_id: { type: string, pattern: "[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}", required: true }
+      content: { type: string, min_len: 1, max_len: 10000 }
+    effect: irreversible
+    approval:
+      approvers: ["leadecho-operator"]
+      ttl: 1h
+  push_to_crm: # the customer's CRM and signed webhook
+    args:
+      lead_id: { type: string, pattern: "[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}", required: true }
+    effect: write
+    approval:
+      approvers: ["leadecho-operator"]
+      ttl: 1h
