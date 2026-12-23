@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"leadecho/internal/automation"
+	"leadecho/internal/chat"
 	"leadecho/internal/crmsync"
 	"leadecho/internal/crypto"
 	"leadecho/internal/tools"
@@ -27,6 +28,8 @@ func (s *Shared) StartAutomations(ctx context.Context) {
 	if s.ReplyDrafter != nil {
 		deps.Drafter = s.ReplyDrafter
 	}
-	svc := automation.NewService(s.Queries, tools.New(deps), s.Config.ResendAPIKey, s.Config.DigestFromEmail, s.Config.FrontendURL, s.Logger)
+	c := s.Config
+	ts := chat.WithGate(tools.New(deps), c.ToolGateURL, c.ToolGateToken, c.ToolGateMode, c.ToolGateWorkspaces, s.Logger)
+	svc := automation.NewService(s.Queries, ts, s.Config.ResendAPIKey, s.Config.DigestFromEmail, s.Config.FrontendURL, s.Logger)
 	go svc.Run(ctx, AutomationCheckInterval)
 }
