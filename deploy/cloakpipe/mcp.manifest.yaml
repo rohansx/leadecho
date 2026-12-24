@@ -1,0 +1,98 @@
+# What an outside agent may do through LeadEcho's MCP endpoint.
+# Reads and drafts are free. Anything that speaks for you or leaves LeadEcho
+# waits for a person. Anything not listed is refused.
+# Loads on CloakPipe v0.16.0; newer gates can also cap calls with max_calls and loop.
+release: leadecho-agent
+version: "1"
+tools:
+  search_mentions:
+    args:
+      query: { type: string, max_len: 500 }
+      status: { type: string, enum: [new, reviewed, replied, archived, spam] }
+      intent: { type: string, enum: [buy_signal, complaint, recommendation_ask, comparison, general] }
+      platform: { type: string, max_len: 20 }
+      tier: { type: string, enum: [leads_ready] }
+      limit: { type: integer, min: 1, max: 100 }
+      offset: { type: integer, min: 0 }
+  list_leads:
+    args:
+      stage: { type: string, enum: [prospect, qualified, engaged, converted, lost] }
+      limit: { type: integer, min: 1, max: 100 }
+      offset: { type: integer, min: 0 }
+  get_lead:
+    args:
+      lead_id: { type: string, pattern: "[0-9a-f-]{36}", required: true }
+  attribution_report:
+    args:
+      days: { type: integer, min: 1, max: 365 }
+  weekly_summary:
+    args:
+      days: { type: integer, min: 1, max: 90 }
+  draft_reply:
+    args:
+      mention_id: { type: string, pattern: "[0-9a-f-]{36}", required: true }
+  queue_reply:
+    effect: irreversible
+    args:
+      reply_id: { type: string, pattern: "[0-9a-f-]{36}", required: true }
+      # Required, so that the approver reads the text and approves exactly that.
+      content: { type: string, min_len: 1, max_len: 10000, required: true }
+    approval:
+      approvers: ["leadecho:owner"]
+      ttl: 1h
+      show: [reply_id, content]
+  push_to_crm:
+    effect: write
+    args:
+      lead_id: { type: string, pattern: "[0-9a-f-]{36}", required: true }
+    approval:
+      approvers: ["leadecho:owner"]
+      ttl: 1h
+      show: [lead_id]
+  set_stage:
+    effect: write
+    args:
+      lead_id: { type: string, pattern: "[0-9a-f-]{36}", required: true }
+      stage: { type: string, enum: [prospect, qualified, engaged, converted, lost], required: true }
+    approval:
+      when: "stage == 'converted' || stage == 'lost'"
+      approvers: ["leadecho:owner"]
+      ttl: 1h
+      show: [lead_id, stage]
+  # Muting one author or subreddit is routine; muting a word or a domain can blind you.
+  mute:
+    effect: write
+    args:
+      kind: { type: string, enum: [author, domain, keyword, subreddit, topic], required: true }
+      value: { type: string, min_len: 1, max_len: 200, required: true }
+    approval:
+      when: "kind != 'author' && kind != 'subreddit'"
+      approvers: ["leadecho:owner"]
+      ttl: 1h
+      show: [kind, value]
+  create_listener:
+    effect: write
+    args:
+      name: { type: string, max_len: 200, required: true }
+      description: { type: string, max_len: 2000 }
+      looks_for: { type: string, max_len: 2000 }
+      skips: { type: string, max_len: 2000 }
+      keywords: { type: array, max_len: 25, items: { type: string, max_len: 100 } }
+      platforms: { type: array, max_len: 13, items: { type: string, max_len: 20 } }
+    approval:
+      approvers: ["leadecho:owner"]
+      ttl: 1h
+      show: [name, looks_for]
+  tune_listener:
+    effect: write
+    args:
+      listener_id: { type: string, pattern: "[0-9a-f-]{36}", required: true }
+      looks_for: { type: string, max_len: 2000 }
+      skips: { type: string, max_len: 2000 }
+      add_keywords: { type: array, max_len: 25, items: { type: string, max_len: 100 } }
+      remove_keywords: { type: array, max_len: 25, items: { type: string, max_len: 100 } }
+      platforms: { type: array, max_len: 13, items: { type: string, max_len: 20 } }
+    approval:
+      approvers: ["leadecho:owner"]
+      ttl: 1h
+      show: [listener_id, looks_for, skips]
