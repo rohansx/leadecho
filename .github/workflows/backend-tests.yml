@@ -1,0 +1,44 @@
+name: backend tests
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+
+concurrency:
+  group: backend-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: leadecho
+          POSTGRES_PASSWORD: leadecho
+          POSTGRES_DB: le_test
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U leadecho -d le_test" --health-interval 2s --health-retries 30
+    env:
+      # Without this the database tests skip themselves.
+      LEADECHO_TEST_DATABASE_URL: postgres://leadecho:leadecho@127.0.0.1:5432/le_test?sslmode=disable
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      - name: Migrate the test database
+        run: go run github.com/pressly/goose/v3/cmd/goose@v3.24.1 -dir migrations postgres "$LEADECHO_TEST_DATABASE_URL" up
+      - run: go vet ./...
+      # Each package gets its own copy of the database.
+      - run: go test -exec "$PWD/scripts/with-test-db.sh" ./...
