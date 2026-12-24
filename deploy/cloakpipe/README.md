@@ -87,3 +87,25 @@ docker compose exec gate cloakpipe operations list --state unknown --operations-
   (`--approvals`, `--approver-key`) both are always refused.
 - Remove `--mode shadow` from the gate, then set `TOOL_GATE_MODE=enforce`. With
   a shadow gate, `enforce` refuses every call.
+
+## An outside agent on MCP
+
+Someone who connects their own agent to `/mcp` can put a gate in between, with
+no change to LeadEcho. [`mcp.manifest.yaml`](mcp.manifest.yaml) lets it read and
+draft freely, and holds queued replies, CRM pushes, listener changes, word or
+domain mutes, and `converted`/`lost` for a signed approval. The agent starts
+this command as its MCP server, with `LEADECHO_AUTH="Bearer le_live_..."`:
+
+```bash
+cloakpipe mcp-proxy --upstream-url https://api.leadecho.app/mcp \
+  --upstream-header 'Authorization: env:LEADECHO_AUTH' \
+  --manifest mcp.manifest.yaml --task-context task-context.json \
+  --operations-db operations.db --approvals approvals --approver-key approver.pub.json
+```
+
+## Tests
+
+`.e2e/cloakpipe/run.sh` starts LeadEcho on a throwaway Debian machine with
+made-up data and checks both setups against real gates, including a killed and
+a hanging one. It installs packages and recreates the `leadecho_dev` database,
+so do not run it on a machine you care about.
