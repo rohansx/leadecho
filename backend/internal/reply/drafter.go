@@ -3,6 +3,7 @@ package reply
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"math/rand/v2"
 	"strings"
 
@@ -88,6 +89,9 @@ func (d *Drafter) DraftForMention(ctx context.Context, wsID, mentionID string) (
 	return d.DraftWithProfile(ctx, wsID, mentionID, "")
 }
 
+// refusedReason is shown to people and agents when the model declines a post.
+const refusedReason = "The AI model declined to write a reply to this post. That can happen when a post contains instructions aimed at AI tools, or a sensitive topic. No credits were used. Read the post yourself before replying."
+
 // DraftWithProfile drafts using the given response profile ("" = workspace
 // default, or a derived voice when the workspace has none).
 func (d *Drafter) DraftWithProfile(ctx context.Context, wsID, mentionID, profileID string) (res *DraftResult, err error) {
@@ -97,6 +101,11 @@ func (d *Drafter) DraftWithProfile(ctx context.Context, wsID, mentionID, profile
 	defer func() {
 		if err != nil {
 			d.credits.Refund(ctx, wsID, billing.CostDraft, billing.ReasonDraft)
+		}
+		// The model declining the post is an answer, not a fault: every caller
+		// already shows a reason, and trying again would get the same refusal.
+		if errors.Is(err, ai.ErrRefused) {
+			res, err = &DraftResult{Reason: refusedReason}, nil
 		}
 	}()
 	mention, err := d.q.GetMention(ctx, database.GetMentionParams{

@@ -299,7 +299,7 @@ function OverviewTab({
                 </>
               ) : draft.should_reply === false ? (
                 <>
-                  <div className="text-sm font-medium mb-1">Not worth replying</div>
+                  <div className="text-sm font-medium mb-1">No reply drafted</div>
                   <p className="text-sm text-foreground-soft">{draft.reason}</p>
                   <div className="pt-2 border-t border-border/50">
                     <p className="text-xs text-muted-foreground mb-2">
