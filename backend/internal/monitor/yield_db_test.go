@@ -119,11 +119,11 @@ FROM generate_series(1, 150) g`, ws, fresh.ID); err != nil {
 		t.Errorf("noisy keyword yield = %+v, want 121 posts, 120 scored, 20 past the first filter, 0 leads, 15 asks", got)
 	}
 
-	// Scanned 5 hours ago on both platforms: Hacker News is throttled to once
-	// a day, Bluesky (no posts) keeps its hourly cadence.
+	// Scanned 7 hours ago on both platforms: Hacker News is throttled to once
+	// a day, Bluesky (no posts) keeps its 6-hour cadence (cadence.LowYieldDefault).
 	scanned := func() {
 		for _, p := range []string{"hackernews", "bluesky"} {
-			if _, err := pool.Exec(ctx, `INSERT INTO keyword_platform_scans (keyword_id, workspace_id, platform, last_scanned_at) VALUES ($1, $2, $3, NOW() - INTERVAL '5 hours')
+			if _, err := pool.Exec(ctx, `INSERT INTO keyword_platform_scans (keyword_id, workspace_id, platform, last_scanned_at) VALUES ($1, $2, $3, NOW() - INTERVAL '7 hours')
 ON CONFLICT (keyword_id, platform) DO UPDATE SET last_scanned_at = EXCLUDED.last_scanned_at`, noisy.ID, ws, p); err != nil {
 				t.Fatal(err)
 			}

@@ -8,8 +8,8 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// DB-backed: the default inbox queue lists the best lead first whether or not
-// it has a draft, leaves out what the customer archived and what has gone
+// DB-backed: the default inbox queue lists the newest post first (best score
+// first with sort=score) whether or not it has a draft, leaves out what the customer archived and what has gone
 // stale (still reachable under "older"), and its counts say the same.
 func TestActionRequiredQueueDB(t *testing.T) {
 	dsn := os.Getenv("LEADECHO_TEST_DATABASE_URL")
@@ -56,15 +56,15 @@ RETURNING id::text`, ws, pid, status, score, platformMeta, posted, found).Scan(&
 	add("old-post", "new", 9.0, 8, 1, post, true)              // posts go stale after 7 days
 	add("fresh-posting", "new", 7.5, 9, 9, hiring, true)       // company signals after 10
 	add("old-posting", "new", 7.5, 11, 1, hiring, true)        //
-	add("found-long-ago", "new", 7.0, -1, 8, post, false)      // no post time: the found time counts
+	add("found-long-ago", "new", 7.0, -1, 9, post, false)      // no post time: the found time counts
 	add("found-recently", "new", 7.0, -1, 3, post, false)      //
 	add("spam-flagged", "spam", 9.5, 0, 0, `{}`, false)        //
 	add("old-archived", "archived", 9.0, 20, 20, post, true)   // archived stays out of "older" too
 
 	q := New(pool)
-	list := func(kind string) []string {
+	sorted := func(kind, sort string) []string {
 		t.Helper()
-		p := ListMentionsComposedParams{WorkspaceID: ws, Queue: "action_required", ActionKind: kind, Lim: 50}
+		p := ListMentionsComposedParams{WorkspaceID: ws, Queue: "action_required", ActionKind: kind, Sort: sort, Lim: 50}
 		rows, err := q.ListMentionsComposed(ctx, p)
 		if err != nil {
 			t.Fatal(err)
@@ -82,6 +82,7 @@ RETURNING id::text`, ws, pid, status, score, platformMeta, posted, found).Scan(&
 		}
 		return ids
 	}
+	list := func(kind string) []string { t.Helper(); return sorted(kind, "") }
 	same := func(name string, got, want []string) {
 		t.Helper()
 		if len(got) != len(want) {
@@ -95,12 +96,13 @@ RETURNING id::text`, ws, pid, status, score, platformMeta, posted, found).Scan(&
 	}
 
 	queue := list("")
-	same("default queue", queue, []string{"best", "fresh-posting", "found-recently", "same-score-newer", "drafted-low"})
+	same("default queue", queue, []string{"same-score-newer", "drafted-low", "best", "found-recently", "fresh-posting"})
+	same("best score first", sorted("", "score"), []string{"best", "fresh-posting", "found-recently", "same-score-newer", "drafted-low"})
 	older := list("older")
-	same("older", older, []string{"old-post", "old-posting", "found-long-ago"})
+	same("older", older, []string{"old-post", "found-long-ago", "old-posting"})
 	ready, needsDraft := list("ready_to_send"), list("needs_draft")
-	same("ready to send", ready, []string{"fresh-posting", "drafted-low"})
-	same("needs draft", needsDraft, []string{"best", "found-recently", "same-score-newer"})
+	same("ready to send", ready, []string{"drafted-low", "fresh-posting"})
+	same("needs draft", needsDraft, []string{"same-score-newer", "best", "found-recently"})
 
 	// Hiring signals share a score and often a posting date. Read a page at
 	// a time, every lead must still come up exactly once.
