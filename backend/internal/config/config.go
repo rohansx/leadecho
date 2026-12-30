@@ -172,7 +172,9 @@ type Config struct {
 	ResendAPIKey string `env:"RESEND_API_KEY,default="`
 
 	// Digests (P1 #13): daily/weekly digest scheduler, runs wherever the monitor runs.
-	DigestsEnabled bool `env:"DIGESTS_ENABLED,default=true"`
+	// Off by default since 2026-12-30: the digests were noise. Set DIGESTS_ENABLED=true
+	// to send them again once the content is fixed.
+	DigestsEnabled bool `env:"DIGESTS_ENABLED,default=false"`
 	// DigestFromEmail is the sender for all LeadEcho email (digests, sign-up
 	// verification, password reset); its domain must be verified in Resend.
 	DigestFromEmail string `env:"DIGEST_FROM_EMAIL,default=LeadEcho <hello@leadecho.io>"`

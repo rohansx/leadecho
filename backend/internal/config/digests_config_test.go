@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// digests (P1 #13): defaults keep digests on and a usable From header.
+// digests (P1 #13): digests are paused by default; the From header stays usable.
 func TestDigestConfigDefaults(t *testing.T) {
 	t.Setenv("DATABASE_URL", "postgres://x")
 	t.Setenv("REDIS_URL", "redis://x")
@@ -13,7 +13,7 @@ func TestDigestConfigDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !cfg.DigestsEnabled || cfg.DigestFromEmail != "LeadEcho <hello@leadecho.io>" {
+	if cfg.DigestsEnabled || cfg.DigestFromEmail != "LeadEcho <hello@leadecho.io>" {
 		t.Fatalf("enabled=%v from=%q", cfg.DigestsEnabled, cfg.DigestFromEmail)
 	}
 }
